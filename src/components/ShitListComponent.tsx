@@ -1,7 +1,6 @@
 import React , {useState} from 'react';
 import { FlatList, StyleSheet, Text, View, RefreshControl, TouchableOpacity } from 'react-native';
 import { format, compareDesc, compareAsc } from "date-fns";
-import Entypo from 'react-native-vector-icons/Entypo';
 import { shitwiseDB, channel } from './supabaseConfig';
 import JsonToShitappointmentObj from "../helper";
 import myName from "../helper";
@@ -65,7 +64,7 @@ const renderShitListEntry = ( entry: shitListEntry, navigation: any ) => {
           <Text style={styles.itemDate}>Shittapointment: {format(entry.dateBegin ??= new Date(), 'dd.MM.yyyy')}</Text>
         </View>
         <View style={styles.itemMoreBtn}>
-          <Entypo name="chevron-right" style={styles.itemMoreIcon} />
+          <Text style={styles.itemMoreIcon}>›</Text>
         </View>
       </View>
     </TouchableOpacity>
@@ -75,7 +74,7 @@ const renderShitListEntry = ( entry: shitListEntry, navigation: any ) => {
 const ShitListComponent = (props: any) => {
   
   const [refreshing, setRefreshing] = useState(false);
-  let data = props.shitList.lenght > 0 ? props.shitList.sort(compShitListEntries) : props.shitList;
+  let data = props.shitList.length > 0 ? props.shitList.sort(compShitListEntries) : props.shitList;
   let setList = props.setList
   let navigation = props.navigationObj
 
@@ -111,7 +110,7 @@ const ShitListComponent = (props: any) => {
         //extraData={refreshing}
         data={data}
         renderItem={({item}) => renderShitListEntry(item, navigation)}
-        keyExtractor={item => item.dateBegin}
+        keyExtractor={(item, index) => index.toString()}
       />
     </View>
   );

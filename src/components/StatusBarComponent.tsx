@@ -1,12 +1,12 @@
-import React from 'react'
-import { View, StyleSheet, Image, StatusBar } from 'react-native'
-
+import React from 'react';
+import { View, StyleSheet, Image } from 'react-native';
+import statusBarTitleOffwhite from '../../res/img/status_bar_title_offwhite.png';
 
 const StatusBarComponent = () => {
 
   return(
       <View style={styles.statusBar}>
-        <Image source={require('../../res/img/status_bar_title_offwhite.png')} style={styles.statusBarImg}/>
+        <Image source={statusBarTitleOffwhite} style={styles.statusBarImg}/>
       </View>
   )
 }
@@ -22,4 +22,4 @@ const styles = StyleSheet.create({
     flex: 5,
   }
 })
-export default StatusBarComponent
+export default StatusBarComponent;

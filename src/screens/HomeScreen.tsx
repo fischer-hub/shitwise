@@ -1,12 +1,11 @@
-import React, { useState } from 'react'
-import { View, StyleSheet, Image } from 'react-native'
-import NextShitterComponent from '../components/NextShitterComponent'
-import ShitListComponent from '../components/ShitListComponent'
-import { compareDesc } from 'date-fns'
-import AddShitBtnComponent from '../components/AddShitBtnComponent'
-import StatusBarComponent from '../components/StatusBarComponent'
-import 'react-native-url-polyfill/auto'
-import { shitwiseDB } from '../components/supabaseConfig'
+import React, { useState } from 'react';
+import { View, StyleSheet, Image } from 'react-native';
+import NextShitterComponent from '../components/NextShitterComponent';
+import ShitListComponent from '../components/ShitListComponent';
+import { compareDesc } from 'date-fns';
+import AddShitBtnComponent from '../components/AddShitBtnComponent';
+import StatusBarComponent from '../components/StatusBarComponent';
+import { shitwiseDB } from '../components/supabaseConfig';
 
 
 type shitListEntry = {
@@ -20,12 +19,6 @@ const compShitListEntries = ( a: shitListEntry, b: shitListEntry ) => {
   b.dateBegin ??= new Date()
   return compareDesc(a.dateBegin, b.dateBegin);
 };
-
-export const channel = shitwiseDB
-  .channel('schema-db-changes')
-  .on('postgres_changes', { event: 'INSERT', schema: 'public'}, (payload) => 
-  console.log('payload')
-  ).subscribe()
 
 
 const myName = "bARBS";

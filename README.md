@@ -89,3 +89,35 @@ To learn more about React Native, take a look at the following resources:
 - [Learn the Basics](https://reactnative.dev/docs/getting-started) - a **guided tour** of the React Native **basics**.
 - [Blog](https://reactnative.dev/blog) - read the latest official React Native **Blog** posts.
 - [`@facebook/react-native`](https://github.com/facebook/react-native) - the Open Source; GitHub **repository** for React Native.
+
+# Progressive Web App (PWA)
+
+Shitwise is also available as a Progressive Web App. It can be built and served as a PWA that can be installed from the browser to the home screen of your device.
+
+## Development
+
+```bash
+# start the Vite dev server (with PWA plugin / service worker enabled in dev)
+npm run web
+
+# build the production PWA into dist/
+npm run build:web
+
+# preview the production build locally
+npm run preview:web
+```
+
+## Installability
+
+The app is installable as a PWA once built and served over HTTPS. The following pieces are in place:
+
+- index.html contains the PWA meta tags (theme-color, mobile-web-app-capable, apple-mobile-web-app-capable, apple-mobile-web-app-status-bar-style, apple-mobile-web-app-title) and the web app manifest link.
+- vite.config.ts configures vite-plugin-pwa with a web app manifest (name, short_name, description, start_url, display: standalone, background_color, theme_color, icons including a maskable icon) and generates a service worker via Workbox.
+- public/ contains the icons (favicon.svg, icon-192.png, icon-512.png, maskable-icon-512.png, apple-touch-icon.png).
+
+## Installing on your device
+
+- **Android (Chrome):** open the deployed app URL, tap "Add to Home screen" / the install icon in the browser menu, confirm. The app opens standalone (no browser chrome).
+- **iOS (Safari):** open the deployed app URL in Safari, tap the Share button, then "Add to Home screen". The app opens standalone.
+
+The service worker enables offline caching of the app shell (via Workbox precache).

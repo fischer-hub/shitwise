@@ -1,6 +1,5 @@
 import React, {useState} from 'react';
 import { Modal, StyleSheet, Text, View, Pressable, TouchableOpacity } from 'react-native';
-import Icon from 'react-native-vector-icons/AntDesign';
 import DatePicker from 'react-native-date-picker';
 import { format, minTime, isBefore } from 'date-fns'
 import { TouchableWithoutFeedback } from 'react-native';
@@ -96,7 +95,9 @@ const AddShitBtnComponent = (props: any) => {
         </TouchableOpacity>
       </Modal>
       <View style={styles.addShitBtnView}>
-        <Icon.Button backgroundColor={'transparent'} color={'#845ec2'} iconStyle={{marginRight:0}} borderRadius={1000} size={80} name='pluscircle' onPress={() => {setModalVisible(true); setDateBegin(undefined); setDateEnd(undefined)}} style={styles.addShitBtn}/>
+        <Pressable style={styles.addShitBtn} onPress={() => {setModalVisible(true); setDateBegin(undefined); setDateEnd(undefined)}}>
+          <Text style={styles.addShitBtnText}>+</Text>
+        </Pressable>
       </View>
     </View>
   )
@@ -111,11 +112,18 @@ const styles = StyleSheet.create({
     justifyContent: 'center'
   },
   addShitBtn: {
-    fontSize: 30,
-    borderRadius: 1000,
     backgroundColor: '#fef7ff',
-    borderColor: 'transparent',
-    padding:0
+    borderRadius: 1000,
+    width: 80,
+    height: 80,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  addShitBtnText: {
+    fontSize: 40,
+    fontWeight: 'bold',
+    color: '#845ec2',
+    lineHeight: 48,
   },
   modalOverlay: {
     flex: 1,
