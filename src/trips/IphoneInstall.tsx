@@ -1,6 +1,6 @@
 import React, {ReactNode, useState} from 'react';
 
-const dismissedKey = 'shitwise.installGuideDismissed';
+const dismissedKey = 'shitwise.installGuideDismissed.ios26';
 
 function sessionStorageAvailable() {
   try {
@@ -39,22 +39,50 @@ export default function IphoneInstall({children}: {children: ReactNode}) {
       <h2>Add Shitwise to your iPhone</h2>
       <ol className="install-steps">
         <li>
-          <strong>Tap Share in Safari</strong>
-          <div className="install-diagram install-toolbar" aria-hidden="true">
-            <span className="install-toolbar-mark">‹</span>
-            <span className="install-toolbar-mark">›</span>
-            <span className="install-callout">
+          <strong>Open Share in Safari</strong>
+          <div className="install-diagram" aria-hidden="true">
+            <div className="install-compact-menu">
               <span className="install-arrow">→</span>
               <span className="install-target">
-                <span className="install-share-icon" />
+                <span className="install-share-icon" /> Share
               </span>
-            </span>
-            <span className="install-toolbar-mark">⋯</span>
+            </div>
+            <div className="install-compact-toolbar">
+              <span className="install-toolbar-mark">‹</span>
+              <span className="install-address">fischer-hub.github.io</span>
+              <span className="install-callout">
+                <span className="install-arrow">→</span>
+                <span className="install-target install-more">⋯</span>
+              </span>
+            </div>
           </div>
           <p>
-            Look for the square with an up arrow. If you see the page menu
-            instead, tap it and choose <strong>Share</strong>.
+            With <strong>Compact</strong> tabs on iOS 26, tap{' '}
+            <strong>More (⋯)</strong> to the right of the address bar at the
+            bottom, then tap <strong>Share</strong>. If the toolbar has shrunk,
+            scroll up a little.
           </p>
+          <details className="install-other-layouts">
+            <summary>Using Bottom or Top tabs?</summary>
+            <div
+              className="install-diagram install-expanded-toolbar"
+              aria-hidden="true">
+              <span className="install-toolbar-mark">‹</span>
+              <span className="install-toolbar-mark">›</span>
+              <span className="install-callout">
+                <span className="install-arrow">→</span>
+                <span className="install-target">
+                  <span className="install-share-icon" />
+                </span>
+              </span>
+              <span className="install-toolbar-mark">▱</span>
+              <span className="install-toolbar-mark">▢</span>
+            </div>
+            <p>
+              Tap the square with an up arrow in the bottom toolbar. It’s there
+              even if your address bar is at the top.
+            </p>
+          </details>
         </li>
         <li>
           <strong>Choose Add to Home Screen</strong>
@@ -68,8 +96,9 @@ export default function IphoneInstall({children}: {children: ReactNode}) {
             </span>
           </div>
           <p>
-            Scroll down in the Share menu, then tap{' '}
-            <strong>Add to Home Screen</strong>.
+            Scroll down the Share sheet and tap{' '}
+            <strong>Add to Home Screen</strong>. If it’s missing, scroll to the
+            bottom and add it under <strong>Edit Actions</strong>.
           </p>
         </li>
         <li>
@@ -88,7 +117,7 @@ export default function IphoneInstall({children}: {children: ReactNode}) {
             </div>
           </div>
           <p>
-            Turn on <strong>Open as Web App</strong> if shown, then tap{' '}
+            Leave <strong>Open as Web App</strong> on, then tap{' '}
             <strong>Add</strong> in the top-right corner.
           </p>
         </li>

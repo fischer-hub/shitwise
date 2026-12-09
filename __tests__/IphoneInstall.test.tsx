@@ -47,8 +47,21 @@ it('keeps the invite fragment when an iPhone guest continues to the app', () => 
     const steps = view.root.findAllByType('li');
     expect(steps).toHaveLength(3);
     expect(steps[0].findAllByType('strong')[0].children).toEqual([
-      'Tap Share in Safari',
+      'Open Share in Safari',
     ]);
+    expect(
+      steps[0]
+        .findByProps({className: 'install-compact-toolbar'})
+        .findByProps({className: 'install-target install-more'}).children,
+    ).toEqual(['⋯']);
+    expect(steps[0].findByType('summary').children).toEqual([
+      'Using Bottom or Top tabs?',
+    ]);
+    expect(
+      steps[0].findByType('details').findByProps({
+        className: 'install-diagram install-expanded-toolbar',
+      }),
+    ).toBeDefined();
     expect(steps[1].findAllByType('strong')[0].children).toEqual([
       'Choose Add to Home Screen',
     ]);

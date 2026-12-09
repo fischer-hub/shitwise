@@ -23,8 +23,44 @@
   color: #242025;
   font-size: 0.875rem;
 }
-.install-toolbar {
-  grid-template-columns: repeat(4, minmax(0, auto));
+.install-compact-menu {
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 0;
+}
+.install-compact-menu .install-share-icon {
+  margin-right: 5px;
+}
+.install-compact-toolbar {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 7px;
+}
+.install-address {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  text-align: center;
+  padding: 4px 8px;
+  border-radius: 999px;
+  background: #fff;
+}
+.install-more {
+  border-radius: 999px;
+  font-size: 1.15rem;
+}
+.install-other-layouts {
+  margin-top: 8px;
+}
+.install-other-layouts summary {
+  width: fit-content;
+  cursor: pointer;
+}
+.install-expanded-toolbar {
+  grid-template-columns: repeat(5, minmax(0, auto));
   justify-content: space-around;
   align-items: center;
 }
