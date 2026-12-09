@@ -1,7 +1,12 @@
+.install-guide {
+  max-width: 34rem;
+}
+.install-guide > button {
+  width: 100%;
+}
 .install-steps {
   display: grid;
   gap: 16px;
-  max-width: 430px;
   margin: 16px 0;
   padding-left: 24px;
 }

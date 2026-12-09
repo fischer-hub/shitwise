@@ -32,7 +32,7 @@ export default function IphoneInstall({children}: {children: ReactNode}) {
   );
 
   return (
-    <main className="trip-app">
+    <main className="trip-app install-guide">
       <header className="trip-app-header">
         <h1>Shitwise</h1>
       </header>

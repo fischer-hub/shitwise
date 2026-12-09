@@ -207,21 +207,23 @@ export default function TripTimetable({
         ))}
       </div>
       <div className="trip-day">
-        <button
-          type="button"
-          aria-label="Previous day"
-          disabled={saving || day <= trip.starts_on}
-          onClick={() => moveDay(-1)}>
-          ‹
-        </button>
-        <strong>{dayLabel.format(new Date(`${day}T00:00:00Z`))}</strong>
-        <button
-          type="button"
-          aria-label="Next day"
-          disabled={saving || day >= trip.ends_on}
-          onClick={() => moveDay(1)}>
-          ›
-        </button>
+        <div className="trip-day-navigation">
+          <button
+            type="button"
+            aria-label="Previous day"
+            disabled={saving || day <= trip.starts_on}
+            onClick={() => moveDay(-1)}>
+            ‹
+          </button>
+          <strong>{dayLabel.format(new Date(`${day}T00:00:00Z`))}</strong>
+          <button
+            type="button"
+            aria-label="Next day"
+            disabled={saving || day >= trip.ends_on}
+            onClick={() => moveDay(1)}>
+            ›
+          </button>
+        </div>
         <button
           type="button"
           disabled={saving}
@@ -257,7 +259,6 @@ export default function TripTimetable({
           aria-label={`Time slots for ${room.name}`}>
           {hours.map(hour => (
             <div className="trip-hour" key={hour}>
-              <time dateTime={slotTime(hour * 4)}>{slotTime(hour * 4)}</time>
               {minutes.map(quarter => {
                 const slot = hour * 4 + quarter;
                 const start = slotTime(slot);
@@ -288,7 +289,7 @@ export default function TripTimetable({
                         : `Book ${start}`
                     }
                     onClick={() => updateSlot(slot, mine)}>
-                    <span>{start}</span>
+                    <time dateTime={start}>{start}</time>
                     <small>{mine && past ? 'Yours' : info}</small>
                   </button>
                 );

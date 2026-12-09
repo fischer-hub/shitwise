@@ -10,9 +10,19 @@ body {
 }
 
 .trip-app {
-  max-width: 760px;
-  margin: 0 auto;
-  padding: 18px 16px 36px;
+  --page-gutter: max(
+    clamp(0.75rem, 4vw, 1.5rem),
+    env(safe-area-inset-left, 0px),
+    env(safe-area-inset-right, 0px)
+  );
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 48rem;
+  margin-inline: auto;
+  padding-inline: var(--page-gutter);
+  padding-top: max(18px, env(safe-area-inset-top, 0px));
+  padding-bottom: max(36px, env(safe-area-inset-bottom, 0px));
+  overflow-wrap: anywhere;
 }
 
 .trip-app h1,
@@ -35,7 +45,7 @@ body {
 .trip-app textarea,
 .trip-app select {
   box-sizing: border-box;
-  min-height: 42px;
+  min-height: 44px;
   border: 1px solid #b9aebe;
   border-radius: 5px;
   padding: 6px 10px;
@@ -45,6 +55,8 @@ body {
 }
 
 .trip-app button {
+  min-width: 0;
+  max-width: 100%;
   cursor: pointer;
 }
 .trip-app button:disabled {
@@ -72,12 +84,11 @@ body {
 .trip-app input,
 .trip-app textarea,
 .trip-app select {
+  min-width: 0;
   width: 100%;
 }
 .trip-app-header,
-.trip-heading,
-.trip-actions,
-.trip-day {
+.trip-heading {
   display: flex;
   align-items: center;
   gap: 8px;
@@ -94,37 +105,56 @@ body {
   margin-bottom: 12px;
   align-items: flex-start;
 }
+.trip-heading > div:first-child {
+  min-width: 0;
+  flex: 1;
+}
 .trip-heading p {
   color: #605863;
 }
 .trip-form {
   display: grid;
   gap: 12px;
-  max-width: 520px;
   margin-bottom: 12px;
 }
-.trip-form button {
-  justify-self: start;
-}
+.trip-actions,
 .trip-date-fields {
   display: grid;
-  gap: 10px;
-  grid-template-columns: repeat(auto-fit, minmax(135px, 1fr));
+  gap: 8px;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 8.5rem), 1fr));
 }
 .trip-invite {
   display: grid;
+  width: min(100%, 20rem);
   gap: 6px;
-  max-width: 320px;
 }
-.trip-picker {
-  margin-bottom: 16px;
+.trip-day,
+.trip-day-navigation {
+  display: grid;
+  gap: 8px;
+  align-items: stretch;
 }
 .trip-day {
   margin: 10px 0;
+  grid-template-columns: minmax(0, 1fr) minmax(6rem, auto);
 }
-.trip-day strong {
-  min-width: 112px;
+.trip-day-navigation {
+  grid-template-columns: minmax(44px, 1fr) minmax(0, 1.5fr) minmax(44px, 1fr);
+}
+.trip-day-navigation strong {
+  align-self: center;
   text-align: center;
+}
+@media (max-width: 28rem) {
+  .trip-heading {
+    display: grid;
+  }
+  .trip-invite {
+    width: 100%;
+  }
+  .trip-day {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
 .trip-error {
   color: #9c2525;
@@ -136,22 +166,17 @@ body {
 }
 .trip-hour {
   display: grid;
-  align-items: center;
   gap: 4px;
-  grid-template-columns: 3.4rem repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   border-bottom: 1px solid #eee8f0;
   padding-bottom: 4px;
 }
-.trip-hour > time {
-  color: #605863;
-  font-size: 0.875rem;
-}
 .trip-hour > button {
   display: grid;
-  place-content: center;
+  align-content: center;
   gap: 1px;
   min-height: 48px;
-  padding: 3px 2px;
+  padding: 4px;
   overflow-wrap: anywhere;
   font-size: 0.875rem;
 }
@@ -162,15 +187,6 @@ body {
   background: #ede3f2;
   color: #4a3552;
 }
-@media (max-width: 380px) {
-  .trip-app {
-    padding-inline: 8px;
-  }
-  .trip-hour {
-    grid-template-columns: 2.5rem repeat(4, minmax(0, 1fr));
-  }
-}
-
 .trip-reviews {
   border-top: 1px solid #e8e0ec;
   margin: 12px 0;
@@ -204,8 +220,9 @@ body {
   font-weight: 600;
 }
 .review-stars {
-  display: flex;
-  flex-wrap: wrap;
+  display: grid;
+  width: min(100%, 16rem);
+  grid-template-columns: repeat(5, minmax(0, 1fr));
 }
 .review-stars label {
   display: block;
@@ -215,8 +232,7 @@ body {
 .review-stars label span {
   display: grid;
   place-items: center;
-  width: 44px;
-  height: 44px;
+  min-height: 44px;
   font-size: 1.65rem;
 }
 .review-stars label:not(.review-star-filled) {
@@ -252,15 +268,16 @@ body {
   font-size: 1rem;
 }
 .trip-directory ul {
-  display: flex;
-  flex-wrap: wrap;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 11rem), 1fr));
   gap: 6px;
   list-style: none;
   padding: 0;
   margin: 6px 0 0;
 }
 .trip-directory button {
-  max-width: 100%;
+  width: 100%;
+  height: 100%;
   text-align: left;
 }
 .trip-directory button[aria-current='true'] {
