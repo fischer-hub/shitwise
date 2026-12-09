@@ -44,6 +44,17 @@ it('keeps the invite fragment when an iPhone guest continues to the app', () => 
     });
     const button = view.root.findByType('button');
     expect(button.children).toContain('Continue to invite');
+    const steps = view.root.findAllByType('li');
+    expect(steps).toHaveLength(3);
+    expect(steps[0].findAllByType('strong')[0].children).toEqual([
+      'Tap Share in Safari',
+    ]);
+    expect(steps[1].findAllByType('strong')[0].children).toEqual([
+      'Choose Add to Home Screen',
+    ]);
+    expect(steps[2].findAllByType('strong')[0].children).toEqual([
+      'Confirm with Add',
+    ]);
     act(() => button.props.onClick());
     expect(view.root.findAllByType('button')).toHaveLength(0);
     expect(view.root.findByType('div').children).toContain('Join the trip');

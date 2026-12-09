@@ -2,7 +2,6 @@ import React, {useEffect, useState} from 'react';
 import {
   Bathroom,
   changeSlot,
-  errorMessage,
   inviteFor,
   listBathrooms,
   listSlots,
@@ -10,6 +9,8 @@ import {
   Trip,
 } from './tripApi';
 import {shiftDay, slotTime, tripClock} from './tripTime';
+import BathroomReviews from './BathroomReviews';
+import {errorMessage} from './serviceError';
 
 const hours = Array.from({length: 24}, (_, hour) => hour);
 const minutes = [0, 1, 2, 3];
@@ -146,6 +147,12 @@ export default function TripTimetable({
       .map(item => [item.slot, item]),
   );
 
+  const completedVisits = Array.from(booked.values()).filter(
+    booking =>
+      day < clock.day || (day === clock.day && booking.slot < clock.slot),
+  );
+  const tripEnded = clock.day > trip.ends_on;
+
   function moveDay(offset: number) {
     setBookingError('');
     setNotice('');
@@ -163,7 +170,7 @@ export default function TripTimetable({
       await changeSlot(room.id, day, slot, cancel);
       setNotice(
         cancel
-          ? 'Booking canceled.'
+          ? 'Shittapointment canceled.'
           : `Booked ${room.name} at ${slotTime(slot)}.`,
       );
     } catch (failure) {
@@ -234,6 +241,16 @@ export default function TripTimetable({
         </p>
       ) : null}
       {!ready && !readError ? <p role="status">Loading timetable…</p> : null}
+      {ready && room && (completedVisits.length > 0 || tripEnded) ? (
+        <BathroomReviews
+          key={`${room.id}:${day}`}
+          bathroom={room}
+          day={day}
+          userId={userId}
+          visits={completedVisits}
+          tripEnded={tripEnded}
+        />
+      ) : null}
       {ready && room ? (
         <div
           className="trip-timetable"
@@ -264,7 +281,7 @@ export default function TripTimetable({
                     aria-label={
                       booking
                         ? mine && !past
-                          ? `Cancel your ${start} booking`
+                          ? `Cancel your ${start} shittapointment`
                           : `${start} booked by ${booking.guest.display_name}`
                         : past
                         ? `${start} has passed`

@@ -170,3 +170,104 @@ body {
     grid-template-columns: 2.5rem repeat(4, minmax(0, 1fr));
   }
 }
+
+.trip-reviews {
+  border-top: 1px solid #e8e0ec;
+  margin: 12px 0;
+  padding-top: 10px;
+}
+.trip-reviews h3 {
+  font-size: 1rem;
+  margin: 0 0 6px;
+}
+.trip-reviews ul {
+  list-style: none;
+  padding: 0;
+  margin: 6px 0;
+}
+.trip-reviews li {
+  padding: 4px 0;
+  overflow-wrap: anywhere;
+}
+.trip-reviews li > button {
+  margin-left: 8px;
+}
+.review-form {
+  margin-top: 8px;
+}
+.review-form fieldset {
+  border: 0;
+  padding: 0;
+  margin: 0;
+}
+.review-form legend {
+  font-weight: 600;
+}
+.review-stars {
+  display: flex;
+  flex-wrap: wrap;
+}
+.review-stars label {
+  display: block;
+  position: relative;
+  cursor: pointer;
+}
+.review-stars label span {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  font-size: 1.65rem;
+}
+.review-stars label:not(.review-star-filled) {
+  color: #77707a;
+}
+.review-star-filled {
+  color: #694581;
+}
+.review-stars input:focus-visible + span {
+  outline: 2px solid #694581;
+}
+.review-stars input,
+.review-sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  min-height: 0;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+.review-comment {
+  margin-left: 6px;
+  white-space: pre-wrap;
+}
+
+.trip-directory {
+  display: grid;
+  gap: 12px;
+  margin: 14px 0 20px;
+}
+.trip-directory h2 {
+  font-size: 1rem;
+}
+.trip-directory ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  list-style: none;
+  padding: 0;
+  margin: 6px 0 0;
+}
+.trip-directory button {
+  max-width: 100%;
+  text-align: left;
+}
+.trip-directory button[aria-current='true'] {
+  border-color: #694581;
+  background: #efe7f4;
+}
+.trip-directory small {
+  display: block;
+  color: #605863;
+}

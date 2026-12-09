@@ -1,0 +1,119 @@
+.install-steps {
+  display: grid;
+  gap: 16px;
+  max-width: 430px;
+  margin: 16px 0;
+  padding-left: 24px;
+}
+.install-steps li::marker {
+  font-weight: 700;
+  color: #694581;
+}
+.install-steps li p {
+  margin: 6px 0 0;
+}
+.install-diagram {
+  display: grid;
+  gap: 5px;
+  margin-top: 6px;
+  padding: 7px 10px;
+  border: 1px solid #e8e0ec;
+  border-radius: 8px;
+  background: #f3eff5;
+  color: #242025;
+  font-size: 0.875rem;
+}
+.install-toolbar {
+  grid-template-columns: repeat(4, minmax(0, auto));
+  justify-content: space-around;
+  align-items: center;
+}
+.install-toolbar-mark {
+  color: #6a626d;
+  font-size: 1.3rem;
+}
+.install-callout {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+.install-arrow {
+  color: #8c4b03;
+  font-weight: 700;
+  font-size: 1.15rem;
+}
+.install-target {
+  display: inline-flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+  border: 2px solid #d69a16;
+  border-radius: 6px;
+  padding: 3px 7px;
+  color: #273f83;
+  background: #fff;
+  font-weight: 650;
+}
+.install-share-icon {
+  position: relative;
+  width: 14px;
+  height: 12px;
+  border: 1.5px solid currentColor;
+  border-radius: 2px;
+  margin: 6px 0 0;
+}
+.install-share-icon::before {
+  content: '';
+  position: absolute;
+  bottom: 4px;
+  left: 50%;
+  width: 1.5px;
+  height: 15px;
+  background: currentColor;
+  box-shadow: -2px 0 #fff, 2px 0 #fff;
+  transform: translateX(-50%);
+}
+.install-share-icon::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  bottom: 13px;
+  width: 6px;
+  height: 6px;
+  border-left: 1.5px solid currentColor;
+  border-top: 1.5px solid currentColor;
+  transform: translateX(-50%) rotate(45deg);
+}
+.install-sheet-handle {
+  justify-self: center;
+  width: 28px;
+  height: 3px;
+  border-radius: 3px;
+  background: #ac9eb3;
+}
+.install-sheet-row .install-target {
+  flex: 1;
+}
+.install-confirm-row,
+.install-toggle-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 5px;
+}
+.install-toggle {
+  position: relative;
+  width: 25px;
+  height: 15px;
+  border-radius: 12px;
+  background: #38764a;
+}
+.install-toggle::after {
+  content: '';
+  position: absolute;
+  inset: 2px 2px auto auto;
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+  background: #fff;
+}

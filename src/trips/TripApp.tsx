@@ -2,7 +2,7 @@ import React, {FormEvent, useEffect, useRef, useState} from 'react';
 import {
   createTrip,
   ensureGuest,
-  errorMessage,
+  displayNameFor,
   joinTrip,
   listTrips,
   savedUser,
@@ -10,6 +10,13 @@ import {
 } from './tripApi';
 import TripTimetable from './TripTimetable';
 import {tripClock} from './tripTime';
+import {errorMessage, unavailable} from './serviceError';
+import {
+  groupTrips,
+  readTripHistory,
+  storeTripHistory,
+  TripHistory,
+} from './tripHistory';
 import './trips.css';
 
 function inviteFromUrl() {
@@ -27,12 +34,31 @@ function rememberTrip(id: string | null) {
   window.history.replaceState(null, '', url);
 }
 
+function DisplayNameInput({remembered}: {remembered: string}) {
+  const [draft, setDraft] = useState<string>();
+  return (
+    <label>
+      Your name
+      <input
+        name="displayName"
+        required
+        maxLength={40}
+        autoComplete="nickname"
+        value={draft ?? remembered}
+        onChange={event => setDraft(event.currentTarget.value)}
+      />
+    </label>
+  );
+}
+
 function TripSetup({
   onSubmit,
   disabled,
+  displayName,
 }: {
   onSubmit: (data: FormData) => void;
   disabled: boolean;
+  displayName: string;
 }) {
   const timezone = Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
   const [start, setStart] = useState(() => tripClock(timezone).day);
@@ -49,15 +75,7 @@ function TripSetup({
         Trip name
         <input name="name" required maxLength={80} />
       </label>
-      <label>
-        Your name
-        <input
-          name="displayName"
-          required
-          maxLength={40}
-          autoComplete="nickname"
-        />
-      </label>
+      <DisplayNameInput remembered={displayName} />
       <div className="trip-date-fields">
         <label>
           First day
@@ -107,10 +125,68 @@ function TripSetup({
   );
 }
 
+function replaceTrips(
+  history: TripHistory,
+  userId: string,
+  trips: Trip[],
+  requested: string | null,
+) {
+  const preferred =
+    trips.find(item => item.id === requested) ??
+    trips.find(item => item.id === history.selectedId) ??
+    groupTrips(trips).upcoming[0] ??
+    trips[0];
+  return {...history, userId, trips, selectedId: preferred?.id ?? null};
+}
+
+function TripDirectory({
+  trips,
+  selectedId,
+  chooseTrip,
+}: {
+  trips: Trip[];
+  selectedId: string | null;
+  chooseTrip: (id: string) => void;
+}) {
+  const {upcoming, past} = groupTrips(trips);
+  const groups = [
+    {label: 'Current and upcoming trips', trips: upcoming},
+    {label: 'Past trips', trips: past},
+  ];
+  return (
+    <nav className="trip-directory" aria-label="Your trips">
+      {groups
+        .filter(group => group.trips.length)
+        .map(group => (
+          <section key={group.label} aria-label={group.label}>
+            <h2>{group.label}</h2>
+            <ul>
+              {group.trips.map(item => (
+                <li key={item.id}>
+                  <button
+                    type="button"
+                    aria-current={item.id === selectedId ? 'true' : undefined}
+                    onClick={() => chooseTrip(item.id)}>
+                    {item.name}
+                    <small>
+                      {item.starts_on}
+                      {item.ends_on === item.starts_on
+                        ? ''
+                        : ` to ${item.ends_on}`}
+                    </small>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </section>
+        ))}
+    </nav>
+  );
+}
+
 export default function TripApp() {
+  const [history, setHistory] = useState(readTripHistory);
   const [invite, setInvite] = useState(inviteFromUrl);
-  const [trips, setTrips] = useState<Trip[]>([]);
-  const [selectedId, setSelectedId] = useState<string | null>(null);
   const [userId, setUserId] = useState('');
   const [creating, setCreating] = useState(false);
   const [loading, setLoading] = useState(true);
@@ -120,49 +196,98 @@ export default function TripApp() {
   const [error, setError] = useState('');
   const pending = useRef(false);
 
+  useEffect(() => storeTripHistory(history), [history]);
+
   useEffect(() => {
-    let active = true;
+    const request = new AbortController();
+    let connectingUserId: string | undefined;
+    function fail(failure: unknown) {
+      setUserId('');
+      setStartupError(errorMessage(failure));
+      setLoading(false);
+      if (connectingUserId) {
+        setHistory(previous =>
+          previous.userId && previous.userId !== connectingUserId
+            ? {...previous, userId: null, trips: [], selectedId: null}
+            : previous,
+        );
+      }
+    }
+    const timer = setTimeout(() => {
+      request.abort();
+      fail({message: 'Connection timed out'});
+    }, 12_000);
+
     async function load() {
       try {
         const session = await savedUser();
-        const available = session ? await listTrips() : [];
-        if (active) {
-          const savedTrip = new URLSearchParams(window.location.search).get(
-            'trip',
-          );
-          setUserId(session?.id ?? '');
-          setTrips(available);
-          setSelectedId(
-            available.find(trip => trip.id === savedTrip)?.id ??
-              available[0]?.id ??
-              null,
-          );
+        if (request.signal.aborted || !session) {
+          return;
+        }
+        connectingUserId = session.id;
+        const available = await listTrips(request.signal);
+        if (request.signal.aborted) {
+          return;
+        }
+        const requested = new URLSearchParams(window.location.search).get(
+          'trip',
+        );
+        setUserId(session.id);
+        setHistory(previous =>
+          replaceTrips(previous, session.id, available, requested),
+        );
+
+        if (available.length) {
+          const recent =
+            available.find(item => item.id === requested) ?? available[0];
+          displayNameFor(recent.id, session.id, request.signal)
+            .then(name => {
+              if (name && !request.signal.aborted) {
+                setHistory(previous =>
+                  previous.displayName || previous.userId !== session.id
+                    ? previous
+                    : {...previous, displayName: name},
+                );
+              }
+            })
+            .catch(() => {});
         }
       } catch (failure) {
-        if (active) {
-          setStartupError(errorMessage(failure));
+        if (!request.signal.aborted) {
+          fail(failure);
         }
       } finally {
-        if (active) {
+        clearTimeout(timer);
+        if (!request.signal.aborted) {
           setLoading(false);
         }
       }
     }
     load();
     return () => {
-      active = false;
+      clearTimeout(timer);
+      request.abort();
     };
   }, [loadVersion]);
 
-  const trip = trips.find(item => item.id === selectedId);
-  const chooseTrip = (id: string) => {
-    setSelectedId(id);
+  const trip = history.trips.find(item => item.id === history.selectedId);
+  const canOpenTrip = Boolean(
+    userId && userId === history.userId && !loading && !startupError,
+  );
+  const showingSavedTrips =
+    history.trips.length > 0 && !canOpenTrip && !loading;
+  const showSetup = creating || !trip || !canOpenTrip;
+
+  function chooseTrip(id: string) {
+    setHistory(previous => ({...previous, selectedId: id}));
     setCreating(false);
     setError('');
-    rememberTrip(id);
-  };
+    if (invite === null) {
+      rememberTrip(id);
+    }
+  }
 
-  async function submit(action: () => Promise<string>) {
+  async function submit(name: string, action: () => Promise<string>) {
     if (pending.current) {
       return;
     }
@@ -172,16 +297,33 @@ export default function TripApp() {
     try {
       const session = await ensureGuest();
       const id = await action();
-      setUserId(session.id);
       setInvite(null);
-      chooseTrip(id);
+      setCreating(false);
+      rememberTrip(id);
+      setHistory(previous => ({
+        ...previous,
+        userId: session.id,
+        displayName: name,
+        selectedId: id,
+        trips: previous.userId === session.id ? previous.trips : [],
+      }));
       try {
-        setTrips(await listTrips());
+        const available = await listTrips();
+        setUserId(session.id);
+        setHistory(previous =>
+          replaceTrips(previous, session.id, available, id),
+        );
       } catch (failure) {
+        setUserId('');
         setStartupError(errorMessage(failure));
       }
     } catch (failure) {
-      setError(errorMessage(failure));
+      if (unavailable(failure)) {
+        setUserId('');
+        setStartupError(errorMessage(failure));
+      } else {
+        setError(errorMessage(failure));
+      }
     } finally {
       pending.current = false;
       setSubmitting(false);
@@ -190,16 +332,17 @@ export default function TripApp() {
 
   function submitSetup(form: FormData) {
     const value = (name: string) => String(form.get(name) ?? '').trim();
-    submit(() =>
+    const name = value('displayName');
+    submit(name, () =>
       createTrip({
         name: value('name'),
         startsOn: value('start'),
         endsOn: value('end'),
         timeZone: value('timezone'),
-        displayName: value('displayName'),
+        displayName: name,
         bathrooms: value('bathrooms')
           .split('\n')
-          .map(name => name.trim())
+          .map(room => room.trim())
           .filter(Boolean),
       }),
     );
@@ -217,15 +360,14 @@ export default function TripApp() {
       setError('This invite link is invalid.');
       return;
     }
-    submit(() => joinTrip(invite, name));
+    submit(name, () => joinTrip(invite, name));
   }
 
-  const showSetup = creating || !trip;
   return (
     <main className="trip-app">
       <header className="trip-app-header">
         <h1>Shitwise</h1>
-        {trip && !creating && !invite && !startupError ? (
+        {canOpenTrip && trip && !creating && invite === null ? (
           <button
             type="button"
             onClick={() => {
@@ -258,70 +400,61 @@ export default function TripApp() {
           </button>
         </div>
       ) : null}
-      {!loading && !startupError ? (
+      {showingSavedTrips ? (
+        <p>
+          These trips are saved on this device. Shittapointments and ratings
+          require an active connection and guest session.
+        </p>
+      ) : null}
+      {!creating &&
+      (invite === null || showingSavedTrips) &&
+      history.trips.length ? (
+        <TripDirectory
+          trips={history.trips}
+          selectedId={history.selectedId}
+          chooseTrip={chooseTrip}
+        />
+      ) : null}
+      {!loading && !startupError && invite !== null ? (
+        <form className="trip-form" onSubmit={submitInvite}>
+          <h2>Join the trip</h2>
+          <DisplayNameInput remembered={history.displayName} />
+          <div className="trip-actions">
+            <button className="trip-primary" disabled={submitting}>
+              Join trip
+            </button>
+            <button
+              type="button"
+              disabled={submitting}
+              onClick={() => {
+                setInvite(null);
+                setError('');
+                rememberTrip(history.selectedId);
+              }}>
+              Cancel
+            </button>
+          </div>
+        </form>
+      ) : null}
+      {!loading && !startupError && invite === null && showSetup ? (
         <>
-          {invite !== null ? (
-            <form className="trip-form" onSubmit={submitInvite}>
-              <h2>Join the trip</h2>
-              <label>
-                Your name
-                <input
-                  name="displayName"
-                  required
-                  maxLength={40}
-                  autoComplete="nickname"
-                />
-              </label>
-              <div className="trip-actions">
-                <button className="trip-primary" disabled={submitting}>
-                  Join trip
-                </button>
-                <button
-                  type="button"
-                  disabled={submitting}
-                  onClick={() => {
-                    setInvite(null);
-                    setError('');
-                    rememberTrip(selectedId);
-                  }}>
-                  Cancel
-                </button>
-              </div>
-            </form>
-          ) : null}
-          {invite === null && showSetup ? (
-            <>
-              <TripSetup onSubmit={submitSetup} disabled={submitting} />
-              {trip ? (
-                <button
-                  type="button"
-                  disabled={submitting}
-                  onClick={() => chooseTrip(trip.id)}>
-                  Back to trip
-                </button>
-              ) : null}
-            </>
-          ) : null}
-          {invite === null && !showSetup && trip ? (
-            <>
-              {trips.length > 1 ? (
-                <label className="trip-picker">
-                  Trip
-                  <select
-                    value={trip.id}
-                    onChange={event => chooseTrip(event.currentTarget.value)}>
-                    {trips.map(item => (
-                      <option key={item.id} value={item.id}>
-                        {item.name}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-              ) : null}
-              <TripTimetable key={trip.id} trip={trip} userId={userId} />
-            </>
+          <TripSetup
+            onSubmit={submitSetup}
+            disabled={submitting}
+            displayName={history.displayName}
+          />
+          {canOpenTrip && trip ? (
+            <button
+              type="button"
+              disabled={submitting}
+              onClick={() => chooseTrip(trip.id)}>
+              Back to trip
+            </button>
           ) : null}
         </>
+      ) : null}
+      {canOpenTrip && invite === null && !creating && trip ? (
+        <TripTimetable key={trip.id} trip={trip} userId={userId} />
       ) : null}
     </main>
   );

@@ -4,6 +4,19 @@ import renderer, {act} from 'react-test-renderer';
 import TripTimetable from '../src/trips/TripTimetable';
 import {changeSlot, listBathrooms, listSlots} from '../src/trips/tripApi';
 import type {Trip} from '../src/trips/tripApi';
+import {
+  listBathroomRatings,
+  listVisitRatings,
+  saveBathroomRating,
+  saveVisitRating,
+} from '../src/trips/ratingApi';
+
+jest.mock('../src/trips/ratingApi', () => ({
+  listBathroomRatings: jest.fn(),
+  listVisitRatings: jest.fn(),
+  saveBathroomRating: jest.fn(),
+  saveVisitRating: jest.fn(),
+}));
 
 jest.mock('../src/trips/tripApi', () => ({
   changeSlot: jest.fn(),
@@ -76,6 +89,143 @@ it('refreshes after a booking conflict and allows the time in the other bathroom
     expect(view.root.findByProps({role: 'status'}).children).toContain(
       'Booked Downstairs at 08:00.',
     );
+  } finally {
+    act(() => view.unmount());
+  }
+});
+
+it('rates a completed visit and saves a separate overall bathroom rating after the trip', async () => {
+  const yesterday = new Date(Date.now() - 86_400_000)
+    .toISOString()
+    .slice(0, 10);
+  const trip: Trip = {
+    id: 'finished',
+    host_id: 'organizer',
+    name: 'Finished trip',
+    starts_on: yesterday,
+    ends_on: yesterday,
+    time_zone: 'UTC',
+  };
+  jest.mocked(listBathrooms).mockResolvedValue([{id: 'up', name: 'Upstairs'}]);
+  jest.mocked(listSlots).mockResolvedValue([
+    {
+      bathroom_id: 'up',
+      slot: 32,
+      user_id: 'guest',
+      guest: {display_name: 'Guest'},
+    },
+    {
+      bathroom_id: 'up',
+      slot: 33,
+      user_id: 'organizer',
+      guest: {display_name: 'Host'},
+    },
+  ]);
+  jest.mocked(listVisitRatings).mockResolvedValue([]);
+  jest.mocked(listBathroomRatings).mockResolvedValue([]);
+  jest
+    .mocked(saveVisitRating)
+    .mockRejectedValueOnce(new Error('Please try again.'))
+    .mockResolvedValueOnce(undefined);
+  jest.mocked(saveBathroomRating).mockResolvedValue(undefined);
+
+  let view!: renderer.ReactTestRenderer;
+  await act(async () => {
+    view = renderer.create(<TripTimetable trip={trip} userId="guest" />);
+  });
+
+  try {
+    expect(
+      view.root.findAllByProps({
+        'aria-label': 'Rate your 08:15 shittapointment',
+      }),
+    ).toHaveLength(0);
+    act(() =>
+      view.root
+        .findByProps({'aria-label': 'Rate your 08:00 shittapointment'})
+        .props.onClick(),
+    );
+    const submit = () =>
+      view.root.findByType('form').props.onSubmit({preventDefault() {}});
+    expect(
+      view.root.findByProps({className: 'trip-primary'}).props.disabled,
+    ).toBe(true);
+    act(() =>
+      view.root.findByProps({'aria-label': '5 stars'}).props.onChange(),
+    );
+    act(() =>
+      view.root
+        .findByType('textarea')
+        .props.onChange({currentTarget: {value: '  Clean  '}}),
+    );
+    await act(async () => {
+      await submit();
+    });
+    expect(view.root.findByProps({role: 'alert'}).children).toContain(
+      'Please try again.',
+    );
+    expect(view.root.findByType('textarea').props.value).toBe('  Clean  ');
+    await act(async () => {
+      await submit();
+    });
+    expect(saveVisitRating).toHaveBeenLastCalledWith('up', yesterday, 32, {
+      rating: 5,
+      comment: 'Clean',
+    });
+    expect(
+      view.root.findByProps({'aria-label': 'Edit your 08:00 shittapointment'}),
+    ).toBeDefined();
+
+    const bathroomButton = view.root
+      .findAllByType('button')
+      .find(button => button.children.includes('Rate bathroom'))!;
+    act(() => bathroomButton.props.onClick());
+    act(() =>
+      view.root.findByProps({'aria-label': '4 stars'}).props.onChange(),
+    );
+    await act(async () => {
+      await submit();
+    });
+    expect(saveBathroomRating).toHaveBeenCalledWith('up', {
+      rating: 4,
+      comment: null,
+    });
+  } finally {
+    act(() => view.unmount());
+  }
+});
+
+it('hides rating actions for a future booking and a trip in progress', async () => {
+  const tomorrow = new Date(Date.now() + 86_400_000).toISOString().slice(0, 10);
+  const trip: Trip = {
+    id: 'active',
+    host_id: 'organizer',
+    name: 'Active trip',
+    starts_on: tomorrow,
+    ends_on: tomorrow,
+    time_zone: 'UTC',
+  };
+  jest.mocked(listBathrooms).mockResolvedValue([{id: 'up', name: 'Upstairs'}]);
+  jest.mocked(listSlots).mockResolvedValue([
+    {
+      bathroom_id: 'up',
+      slot: 32,
+      user_id: 'guest',
+      guest: {display_name: 'Guest'},
+    },
+  ]);
+  let view!: renderer.ReactTestRenderer;
+  await act(async () => {
+    view = renderer.create(<TripTimetable trip={trip} userId="guest" />);
+  });
+
+  try {
+    expect(
+      view.root.findAllByProps({'aria-label': 'Shittapointment ratings'}),
+    ).toHaveLength(0);
+    expect(
+      view.root.findAllByProps({'aria-label': 'Overall bathroom ratings'}),
+    ).toHaveLength(0);
   } finally {
     act(() => view.unmount());
   }

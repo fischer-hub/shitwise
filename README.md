@@ -128,6 +128,8 @@ The service worker enables offline caching of the app shell (via Workbox precach
 2. Copy `.env.example` to `.env.local`. Set `VITE_SUPABASE_URL` to the project URL and `VITE_SUPABASE_PUBLISHABLE_KEY` to its publishable key or legacy `anon` key. Vite embeds both values in the browser bundle, so use the public client key.
 3. On a fresh checkout, install dependencies with `npm ci --legacy-peer-deps`. Run `npm run web` and open the localhost URL Vite prints.
 
+Apply the [ratings migration](supabase/migrations/20261209020000_create_ratings.sql) after the trip migration and before deploying a build that includes ratings.
+
 ## Test a trip on localhost
 
 1. Create a trip for tomorrow with two bathroom names on separate lines, such as Upstairs and Downstairs.
