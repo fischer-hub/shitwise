@@ -138,6 +138,8 @@ export default function TripTimetable({
   const detail = useRef<HTMLDivElement>(null);
   const focusDetail = useRef(false);
   const bookingAlert = useRef<HTMLParagraphElement>(null);
+  const remindersOffer = useRef<HTMLDivElement>(null);
+  const tripTitle = useRef<HTMLHeadingElement>(null);
   const tripEnded = clock.day > trip.ends_on;
 
   useEffect(() => {
@@ -496,7 +498,7 @@ export default function TripTimetable({
     <section aria-label="Trip timetable">
       <div className="trip-heading">
         <div>
-          <h2 id="trip-screen-title" tabIndex={-1}>
+          <h2 id="trip-screen-title" tabIndex={-1} ref={tripTitle}>
             {trip.name}
           </h2>
           <p>{trip.time_zone} · 15-minute slots</p>
@@ -506,7 +508,7 @@ export default function TripTimetable({
         ) : null}
       </div>
       {tripEnded ? <TripRecap tripId={trip.id} /> : null}
-      <TripReminders userId={userId} offerOnOpen={!tripEnded} />
+      <div ref={remindersOffer} />
       {!tripEnded ? (
         <section
           className="trip-next-own"
@@ -617,6 +619,12 @@ export default function TripTimetable({
       ) : null}
       {!tripEnded ? schedule : null}
       {!tripEnded ? reviews : null}
+      <TripReminders
+        userId={userId}
+        offerOnOpen={!tripEnded}
+        offerTarget={remindersOffer}
+        tripHeading={tripTitle}
+      />
     </section>
   );
 }

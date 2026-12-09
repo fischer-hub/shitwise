@@ -79,8 +79,14 @@ it('offers reminders once, asks for push only on submit, and persists preference
     await open();
     expect(subscribe).not.toHaveBeenCalled();
     act(() => inputs()[1].props.onChange({target: {checked: false}}));
+    mockRpc.mockReturnValueOnce(
+      Promise.resolve({error: {message: 'Could not save.'}}),
+    );
+    await submit();
+    expect(details().props.open).toBe(true);
     mockRpc.mockReturnValueOnce(Promise.resolve({error: null}));
     await submit();
+    expect(details().props.open).toBe(false);
     expect(subscribe).toHaveBeenCalledTimes(1);
     expect(mockRpc).toHaveBeenLastCalledWith('save_push_subscription', {
       p_endpoint: endpoint,

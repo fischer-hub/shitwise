@@ -1,4 +1,5 @@
-import React, {FormEvent, useEffect, useState} from 'react';
+import React, {FormEvent, RefObject, useEffect, useRef, useState} from 'react';
+import {createPortal} from 'react-dom';
 import {getSupabaseClient} from '../components/supabaseConfig';
 import {errorMessage} from './serviceError';
 
@@ -69,10 +70,10 @@ async function workerRegistration() {
 
 function ReminderSettings({
   serverKey,
-  onConfigured,
+  onEnabled,
 }: {
   serverKey: string;
-  onConfigured: () => void;
+  onEnabled: () => void;
 }) {
   const [preferences, setPreferences] = useState<Preferences>(defaults);
   const [registration, setRegistration] = useState<ServiceWorkerRegistration>();
@@ -163,12 +164,14 @@ function ReminderSettings({
         }
       }
       setConfigured(true);
-      onConfigured();
       setStatus(
         wantsReminders
           ? 'Reminders saved for this device.'
           : 'Reminders are off on this device.',
       );
+      if (wantsReminders) {
+        onEnabled();
+      }
     } catch (failure) {
       setError(
         wantsReminders && Notification.permission === 'denied'
@@ -233,13 +236,18 @@ function ReminderSettings({
 export default function TripReminders({
   userId,
   offerOnOpen,
+  offerTarget,
+  tripHeading,
 }: {
   userId: string;
   offerOnOpen?: boolean;
+  offerTarget?: RefObject<HTMLDivElement>;
+  tripHeading?: RefObject<HTMLHeadingElement>;
 }) {
   const [firstOffer, setFirstOffer] = useState(false);
   const [open, setOpen] = useState(false);
   const [opened, setOpened] = useState(false);
+  const summary = useRef<HTMLElement>(null);
 
   useEffect(() => {
     if (offerOnOpen && publicKey && supported && showFirstOffer()) {
@@ -253,7 +261,17 @@ export default function TripReminders({
     return null;
   }
 
-  return (
+  function closePanel() {
+    setFirstOffer(false);
+    setOpen(false);
+    if (firstOffer && offerTarget?.current && tripHeading?.current) {
+      tripHeading.current.focus({preventScroll: true});
+    } else {
+      summary.current?.focus();
+    }
+  }
+
+  const menu = (
     <details
       className="trip-reminders"
       open={open}
@@ -262,11 +280,11 @@ export default function TripReminders({
         setOpen(nextOpen);
         if (nextOpen) {
           setOpened(true);
-        } else {
-          setFirstOffer(false);
+        } else if (firstOffer) {
+          closePanel();
         }
       }}>
-      <summary>Reminders</summary>
+      <summary ref={summary}>Reminders</summary>
       {!supported ? (
         <p>
           On iPhone, add Shitwise to your Home Screen and open it there to
@@ -278,12 +296,7 @@ export default function TripReminders({
           {firstOffer ? (
             <div className="trip-reminders-offer">
               <strong>Enable reminders?</strong>
-              <button
-                type="button"
-                onClick={() => {
-                  setFirstOffer(false);
-                  setOpen(false);
-                }}>
+              <button type="button" onClick={closePanel}>
                 Not now
               </button>
             </div>
@@ -291,10 +304,13 @@ export default function TripReminders({
           <ReminderSettings
             key={userId}
             serverKey={publicKey}
-            onConfigured={() => setFirstOffer(false)}
+            onEnabled={closePanel}
           />
         </>
       ) : null}
     </details>
   );
+  return firstOffer && offerTarget?.current
+    ? createPortal(menu, offerTarget.current)
+    : menu;
 }
