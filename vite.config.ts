@@ -14,6 +14,9 @@ export default defineConfig(({mode}) => {
       'process.env.VITE_SUPABASE_PUBLISHABLE_KEY': JSON.stringify(
         env.VITE_SUPABASE_PUBLISHABLE_KEY ?? '',
       ),
+      'process.env.VITE_WEB_PUSH_PUBLIC_KEY': JSON.stringify(
+        env.VITE_WEB_PUSH_PUBLIC_KEY ?? '',
+      ),
     },
     plugins: [
       react(),
@@ -58,6 +61,7 @@ export default defineConfig(({mode}) => {
           ],
         },
         workbox: {
+          importScripts: ['push-notifications.js'],
           globPatterns: ['**/*.{js,css,html,ico,png,svg,woff2}'],
           navigateFallback: 'index.html',
           cleanupOutdatedCaches: true,

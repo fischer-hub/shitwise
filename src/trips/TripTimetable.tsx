@@ -13,6 +13,7 @@ import {shiftDay, skippedSlots, slotTime, tripClock} from './tripTime';
 import BathroomReviews from './BathroomReviews';
 import TripRecap from './TripRecap';
 import type {VisitRatingBooking} from './ratingApi';
+import TripReminders from './TripReminders';
 import {errorMessage} from './serviceError';
 
 const hours = Array.from({length: 24}, (_, hour) => hour);
@@ -86,18 +87,32 @@ function TripInvite({tripId}: {tripId: string}) {
 export default function TripTimetable({
   trip,
   userId,
+  initialDay,
   ratingsOnly = false,
   ratingsVersion = 0,
   onVisitRated,
 }: {
   trip: Trip;
   userId: string;
+  initialDay?: string;
   ratingsOnly?: boolean;
   ratingsVersion?: number;
   onVisitRated?: (booking: VisitRatingBooking) => void;
 }) {
   const [clock, setClock] = useState(() => tripClock(trip.time_zone));
   const [day, setDay] = useState(() => {
+    const requested = initialDay ? new Date(initialDay) : undefined;
+    if (
+      initialDay &&
+      requested &&
+      /^\d{4}-\d{2}-\d{2}$/.test(initialDay) &&
+      initialDay >= trip.starts_on &&
+      initialDay <= trip.ends_on &&
+      Number.isFinite(requested.getTime()) &&
+      requested.toISOString().slice(0, 10) === initialDay
+    ) {
+      return initialDay;
+    }
     if (clock.day < trip.starts_on) {
       return trip.starts_on;
     }
@@ -491,6 +506,7 @@ export default function TripTimetable({
         ) : null}
       </div>
       {tripEnded ? <TripRecap tripId={trip.id} /> : null}
+      <TripReminders userId={userId} offerOnOpen={!tripEnded} />
       {!tripEnded ? (
         <section
           className="trip-next-own"

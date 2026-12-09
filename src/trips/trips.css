@@ -744,3 +744,41 @@ body {
   border-radius: inherit;
   background: var(--booking-plum);
 }
+
+.trip-reminders {
+  margin-bottom: 8px;
+}
+
+.trip-reminders summary {
+  cursor: pointer;
+  min-height: 44px;
+  line-height: 44px;
+}
+
+.trip-reminders-offer {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+.trip-reminders-form fieldset {
+  min-width: 0;
+  padding: 0;
+  margin: 0 0 8px;
+  border: 0;
+}
+
+.trip-app .trip-reminders-form label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+}
+
+.trip-app .trip-reminders-form input {
+  flex: none;
+  width: 18px;
+  min-height: 18px;
+}

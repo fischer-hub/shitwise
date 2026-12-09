@@ -214,7 +214,7 @@ it('rates a completed visit and saves a separate overall bathroom rating after t
 
   try {
     const sections = view.root.findAllByType('section');
-    const archived = view.root.findByType('details');
+    const archived = view.root.findByProps({className: 'trip-past-timetable'});
     expect(archived.props.open).toBeUndefined();
     expect(
       view.root.findAllByProps({className: 'trip-next-guest'}),

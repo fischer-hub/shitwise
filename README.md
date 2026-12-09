@@ -153,3 +153,36 @@ The [database regression test](supabase/tests/trip_booking.sql) uses two authent
 Pushes to `pwa` build and deploy through the [Pages workflow](.github/workflows/pages.yml). The repository's Pages source is GitHub Actions. Set `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY` as repository Actions variables before deploying. The workflow tests the app and publishes `dist/`. The asset URLs, manifest, and service worker are relative to the repository path.
 
 On iPhone, the site shows Home Screen instructions on the first visit in a browser tab. Guests opening an invite can continue directly to the join form.
+
+## Web Push reminders
+
+The installed app offers **Reminders** the first time a guest opens an active or upcoming trip on a device that hasn’t been offered reminders yet. Guests can choose either reminder, tap **Enable reminders**, and approve the device permission. Choosing **Not now** leaves the settings available under **Reminders**. Shittapointment reminders are due five minutes before the booking. Evening reminders are due at 8 pm in the trip’s time zone when the next day is part of the trip, the guest has no booking between 6 am and noon, and at least one bathroom has a free slot in that window. On iPhone, open Shitwise from the Home Screen to enable reminders.
+
+### Configure a Supabase environment
+
+1. Apply the [reminders migration](supabase/migrations/20261209040000_create_push_reminders.sql). Generate a VAPID key pair with `npx web-push generate-vapid-keys` and a separate cron secret with `openssl rand -hex 32`.
+2. Set `WEB_PUSH_PUBLIC_KEY`, `WEB_PUSH_PRIVATE_KEY`, `WEB_PUSH_CONTACT` (a `mailto:` contact), and `PUSH_CRON_SECRET` as Edge Function secrets. In a linked Supabase project, deploy the sender with `supabase functions deploy send-trip-reminders --no-verify-jwt`. The sender authenticates requests using the cron secret.
+3. Enable Supabase Cron and `pg_net`. Create Vault secrets named `push_project_url` and `push_cron_secret` with the project URL and the same cron secret. Schedule the sender in the SQL Editor.
+
+```sql
+select cron.schedule('send-trip-reminders', '* * * * *', $$
+  select net.http_post(
+    url := (select decrypted_secret from vault.decrypted_secrets where name = 'push_project_url')
+      || '/functions/v1/send-trip-reminders',
+    headers := jsonb_build_object(
+      'Content-Type', 'application/json',
+      'x-push-cron-secret',
+      (select decrypted_secret from vault.decrypted_secrets where name = 'push_cron_secret')
+    ),
+    body := '{}'::jsonb
+  );
+$$);
+```
+
+4. Put the **public** VAPID key in `VITE_WEB_PUSH_PUBLIC_KEY` in `.env.local` for local builds and in the GitHub Actions variable of the same name when deploying Pages. Keep the private key and cron secret in Supabase secrets. Use separate VAPID keys for separate environments and keep each environment’s pair stable so subscriptions keep working.
+
+### Check delivery locally
+
+Run [the reminder regression test](supabase/tests/push_reminders.sql) against a local Supabase test database after applying the migrations. It checks reminder timing, cancellation, duplicate prevention, opt-outs, full bathrooms, and access controls.
+
+For a device smoke test, point a local build at a test Supabase backend with the sender configured. Run `npm run build:web` and `npm run preview:web`. Open the preview in a Web Push browser, enable reminders, and book the next quarter-hour slot with at least five minutes to go. Close the app and check that the notification arrives and opens the right trip and date. To exercise the evening path, use a test trip whose local clock will reach 8 pm soon, includes tomorrow, and has an open morning slot. Test iPhone delivery from an installed Home Screen web app served over HTTPS.

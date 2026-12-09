@@ -33,6 +33,9 @@ function inviteFromUrl() {
 
 function tripAddress(id: string | null) {
   const url = new URL(window.location.href);
+  if (url.searchParams.get('trip') !== id) {
+    url.searchParams.delete('day');
+  }
   if (id) {
     url.searchParams.set('trip', id);
   } else {
@@ -504,6 +507,7 @@ export default function TripApp() {
   const showSetup =
     creating ||
     (!directoryVisible && !ratingsVisible && (!trip || !canOpenTrip));
+  const requestedTrip = new URLSearchParams(window.location.search);
 
   useEffect(() => {
     function restoreScreen() {
@@ -886,6 +890,11 @@ export default function TripApp() {
               userId={userId}
               ratingsVersion={ratingsVersion}
               onVisitRated={setRatedBooking}
+              initialDay={
+                requestedTrip.get('trip') === trip.id
+                  ? requestedTrip.get('day') ?? undefined
+                  : undefined
+              }
             />
           ) : null}
         </div>
