@@ -28,6 +28,7 @@ export type TripSetup = {
   timeZone: string;
   displayName: string;
   bathrooms: string[];
+  creationPassword: string;
 };
 
 export async function savedUser() {
@@ -91,6 +92,7 @@ export async function createTrip(setup: TripSetup): Promise<string> {
       p_time_zone: setup.timeZone,
       p_display_name: setup.displayName,
       p_bathrooms: setup.bathrooms,
+      p_creation_password: setup.creationPassword,
     })
     .returns<string>();
   if (error) {

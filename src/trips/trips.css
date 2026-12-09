@@ -100,6 +100,29 @@ body {
   padding-bottom: 12px;
   margin-bottom: 18px;
 }
+.trip-brand {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  gap: 4px;
+}
+.trip-brand-icon {
+  flex: none;
+  border-radius: 7px;
+}
+.trip-wordmark {
+  display: flex;
+  align-items: center;
+  height: 40px;
+  min-width: 0;
+  overflow: hidden;
+}
+.trip-wordmark img {
+  display: block;
+  width: 140px;
+  max-width: 100%;
+  height: auto;
+}
 .trip-heading {
   justify-content: space-between;
   margin-bottom: 12px;
@@ -107,7 +130,7 @@ body {
 }
 .trip-heading > div:first-child {
   min-width: 0;
-  flex: 1;
+  flex: 1 1 16rem;
 }
 .trip-heading p {
   color: #605863;
@@ -287,4 +310,69 @@ body {
 .trip-directory small {
   display: block;
   color: #605863;
+}
+
+.trip-app .trip-switcher-toggle {
+  border: 0;
+  background: transparent;
+  padding-inline: 0;
+  font-weight: 650;
+  text-align: left;
+}
+
+.trip-switcher-toggle span {
+  color: #694581;
+}
+
+.trip-switcher .trip-directory {
+  margin-bottom: 8px;
+}
+
+.trip-bathrooms button {
+  display: grid;
+  align-content: center;
+}
+
+.trip-bathrooms small {
+  font-size: 0.75rem;
+}
+
+.trip-day-view {
+  margin-bottom: 8px;
+}
+
+.trip-next-guest {
+  padding: 8px 0;
+  border-bottom: 1px solid #e8e0ec;
+}
+
+.trip-next-guest strong {
+  margin-right: 4px;
+}
+
+.trip-own-slot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 10px;
+  margin-bottom: 10px;
+  border: 1px solid #d6c4df;
+  border-radius: 6px;
+  background: #f3ebf7;
+}
+
+.trip-app .trip-own-slot button {
+  color: #9c2525;
+}
+
+.trip-hour .trip-mine {
+  border-color: #694581;
+}
+
+.trip-past-timetable summary {
+  cursor: pointer;
+  min-height: 44px;
+  line-height: 44px;
 }

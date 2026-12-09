@@ -1,4 +1,5 @@
 import React, {ReactNode, useState} from 'react';
+import TripBrand from './TripBrand';
 
 const dismissedKey = 'shitwise.installGuideDismissed.ios26';
 
@@ -34,7 +35,7 @@ export default function IphoneInstall({children}: {children: ReactNode}) {
   return (
     <main className="trip-app install-guide">
       <header className="trip-app-header">
-        <h1>Shitwise</h1>
+        <TripBrand />
       </header>
       <h2>Add Shitwise to your iPhone</h2>
       <ol className="install-steps">

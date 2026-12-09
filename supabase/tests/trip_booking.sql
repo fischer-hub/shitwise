@@ -1,4 +1,4 @@
--- Run against a local Supabase test database after applying the trip migration.
+-- Run against a local Supabase test database after applying the migrations.
 begin;
 
 insert into auth.users (id) values
@@ -6,12 +6,14 @@ insert into auth.users (id) values
   ('b1000000-0000-4000-8000-000000000002'),
   ('b1000000-0000-4000-8000-000000000003');
 
+select trip_private.set_trip_creation_password('local-booking-test-only');
+
 set local role authenticated;
 select set_config('request.jwt.claim.sub', 'b1000000-0000-4000-8000-000000000001', true);
 
 select set_config('test.trip', public.create_trip(
   'Two bathroom test', current_date + 1, current_date + 2, 'UTC',
-  'Organizer', array['Upstairs', 'Downstairs']
+  'Organizer', array['Upstairs', 'Downstairs'], 'local-booking-test-only'
 )::text, true);
 
 do $$

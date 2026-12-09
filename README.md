@@ -130,6 +130,15 @@ The service worker enables offline caching of the app shell (via Workbox precach
 
 Apply the [ratings migration](supabase/migrations/20261209020000_create_ratings.sql) after the trip migration and before deploying a build that includes ratings.
 
+Before deploying a build that requires an organizer password, apply the [trip creation password migration](supabase/migrations/20261209030000_require_trip_creation_password.sql) and set a private password of at least 12 characters in the Supabase SQL Editor:
+
+```sql
+select trip_private.set_trip_creation_password('replace-with-a-private-passphrase');
+```
+
+Share the password with organizers. Invite links continue to work for guests without the password. Use the same SQL function to rotate it. Keep the password out of the repository, `VITE_` environment variables, and GitHub Pages settings.
+
+
 ## Test a trip on localhost
 
 1. Create a trip for tomorrow with two bathroom names on separate lines, such as Upstairs and Downstairs.

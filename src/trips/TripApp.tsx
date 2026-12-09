@@ -1,4 +1,5 @@
 import React, {FormEvent, useEffect, useRef, useState} from 'react';
+import TripBrand from './TripBrand';
 import {
   createTrip,
   ensureGuest,
@@ -76,6 +77,16 @@ function TripSetup({
         <input name="name" required maxLength={80} />
       </label>
       <DisplayNameInput remembered={displayName} />
+      <label>
+        Trip creation password
+        <input
+          name="creationPassword"
+          type="password"
+          autoComplete="off"
+          maxLength={72}
+          required
+        />
+      </label>
       <div className="trip-date-fields">
         <label>
           First day
@@ -131,10 +142,15 @@ function replaceTrips(
   trips: Trip[],
   requested: string | null,
 ) {
+  const {upcoming} = groupTrips(trips);
+  const current = upcoming.find(
+    item => item.starts_on <= tripClock(item.time_zone).day,
+  );
   const preferred =
     trips.find(item => item.id === requested) ??
     trips.find(item => item.id === history.selectedId) ??
-    groupTrips(trips).upcoming[0] ??
+    current ??
+    upcoming[upcoming.length - 1] ??
     trips[0];
   return {...history, userId, trips, selectedId: preferred?.id ?? null};
 }
@@ -189,6 +205,7 @@ export default function TripApp() {
   const [invite, setInvite] = useState(inviteFromUrl);
   const [userId, setUserId] = useState('');
   const [creating, setCreating] = useState(false);
+  const [pickingTrip, setPickingTrip] = useState(false);
   const [loading, setLoading] = useState(true);
   const [startupError, setStartupError] = useState('');
   const [loadVersion, setLoadVersion] = useState(0);
@@ -281,6 +298,7 @@ export default function TripApp() {
   function chooseTrip(id: string) {
     setHistory(previous => ({...previous, selectedId: id}));
     setCreating(false);
+    setPickingTrip(false);
     setError('');
     if (invite === null) {
       rememberTrip(id);
@@ -340,6 +358,7 @@ export default function TripApp() {
         endsOn: value('end'),
         timeZone: value('timezone'),
         displayName: name,
+        creationPassword: String(form.get('creationPassword') ?? ''),
         bathrooms: value('bathrooms')
           .split('\n')
           .map(room => room.trim())
@@ -366,12 +385,13 @@ export default function TripApp() {
   return (
     <main className="trip-app">
       <header className="trip-app-header">
-        <h1>Shitwise</h1>
+        <TripBrand />
         {canOpenTrip && trip && !creating && invite === null ? (
           <button
             type="button"
             onClick={() => {
               setError('');
+              setPickingTrip(false);
               setCreating(true);
             }}>
             New trip
@@ -406,7 +426,8 @@ export default function TripApp() {
           require an active connection and guest session.
         </p>
       ) : null}
-      {!creating &&
+      {!canOpenTrip &&
+      !creating &&
       (invite === null || showingSavedTrips) &&
       history.trips.length ? (
         <TripDirectory
@@ -454,7 +475,37 @@ export default function TripApp() {
         </>
       ) : null}
       {canOpenTrip && invite === null && !creating && trip ? (
-        <TripTimetable key={trip.id} trip={trip} userId={userId} />
+        <TripTimetable
+          key={trip.id}
+          trip={trip}
+          userId={userId}
+          tripHeading={
+            history.trips.length > 1 ? (
+              <div className="trip-switcher">
+                <h2>
+                  <button
+                    type="button"
+                    className="trip-switcher-toggle"
+                    aria-label={`Switch trip, currently ${trip.name}`}
+                    aria-expanded={pickingTrip}
+                    aria-controls="trip-switcher-options"
+                    onClick={() => setPickingTrip(value => !value)}>
+                    {trip.name} <span aria-hidden="true">⌄</span>
+                  </button>
+                </h2>
+                <div id="trip-switcher-options" hidden={!pickingTrip}>
+                  {pickingTrip ? (
+                    <TripDirectory
+                      trips={history.trips}
+                      selectedId={history.selectedId}
+                      chooseTrip={chooseTrip}
+                    />
+                  ) : null}
+                </div>
+              </div>
+            ) : undefined
+          }
+        />
       ) : null}
     </main>
   );

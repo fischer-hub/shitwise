@@ -4,6 +4,7 @@ import renderer, {act} from 'react-test-renderer';
 import TripTimetable from '../src/trips/TripTimetable';
 import {changeSlot, listBathrooms, listSlots} from '../src/trips/tripApi';
 import type {Trip} from '../src/trips/tripApi';
+import {skippedSlots} from '../src/trips/tripTime';
 import {
   listBathroomRatings,
   listVisitRatings,
@@ -68,7 +69,11 @@ it('refreshes after a booking conflict and allows the time in the other bathroom
         .findAllByType('button')
         .find(
           item =>
-            item.props['aria-label'] === label || item.children.includes(label),
+            item.props['aria-label'] === label ||
+            item.children.includes(label) ||
+            item
+              .findAllByType('span')
+              .some(child => child.children.includes(label)),
         )!;
 
     await act(async () => {
@@ -135,6 +140,24 @@ it('rates a completed visit and saves a separate overall bathroom rating after t
   });
 
   try {
+    const sections = view.root.findAllByType('section');
+    const archived = view.root.findByType('details');
+    expect(archived.props.open).toBeUndefined();
+    expect(
+      view.root.findAllByProps({className: 'trip-next-guest'}),
+    ).toHaveLength(0);
+    expect(archived.findByType('summary').children).toContain('View timetable');
+    expect(
+      sections.find(
+        section => section.props['aria-label'] === 'Overall bathroom ratings',
+      ),
+    ).toBeDefined();
+    const pageNodes = view.root.findAll(node => typeof node.type === 'string');
+    expect(pageNodes.indexOf(archived)).toBeGreaterThan(
+      pageNodes.indexOf(
+        view.root.findByProps({'aria-label': 'Overall bathroom ratings'}),
+      ),
+    );
     expect(
       view.root.findAllByProps({
         'aria-label': 'Rate your 08:15 shittapointment',
@@ -229,4 +252,108 @@ it('hides rating actions for a future booking and a trip in progress', async () 
   } finally {
     act(() => view.unmount());
   }
+});
+
+it('starts at the current hour, shows each bathroom’s next free slot, and keeps cancellation separate', async () => {
+  jest.useFakeTimers({now: new Date('2026-12-09T08:18:00Z')});
+  jest.mocked(listBathrooms).mockResolvedValue([
+    {id: 'up', name: 'Upstairs'},
+    {id: 'down', name: 'Downstairs'},
+  ]);
+  jest.mocked(listSlots).mockResolvedValue([
+    {
+      bathroom_id: 'up',
+      slot: 34,
+      user_id: 'guest',
+      guest: {display_name: 'Guest'},
+    },
+    {
+      bathroom_id: 'up',
+      slot: 35,
+      user_id: 'guest',
+      guest: {display_name: 'Guest'},
+    },
+    {
+      bathroom_id: 'up',
+      slot: 32,
+      user_id: 'guest',
+      guest: {display_name: 'Guest'},
+    },
+  ]);
+  jest.mocked(listVisitRatings).mockResolvedValue([]);
+  jest.mocked(changeSlot).mockClear().mockResolvedValue(undefined);
+  const trip: Trip = {
+    id: 'today',
+    host_id: 'organizer',
+    name: 'Two bathrooms today',
+    starts_on: '2026-12-09',
+    ends_on: '2026-12-09',
+    time_zone: 'UTC',
+  };
+  let view!: renderer.ReactTestRenderer;
+  try {
+    await act(async () => {
+      view = renderer.create(<TripTimetable trip={trip} userId="guest" />);
+    });
+    const textButton = (text: string) =>
+      view.root
+        .findAllByType('button')
+        .find(button => button.children.includes(text))!;
+    const slots = () => view.root.findAllByType('time');
+    const nextFree = view.root
+      .findByProps({'aria-label': 'Bathrooms'})
+      .findAllByType('small');
+    expect(nextFree.map(node => node.children[0])).toEqual([
+      'Next free 09:00',
+      'Next free 08:30',
+    ]);
+    expect(
+      view.root.findByProps({className: 'trip-next-guest'}).children,
+    ).toContain('You · 08:30');
+    expect(slots()[0].props.dateTime).toBe('08:00');
+    act(() => textButton('Show full day').props.onClick());
+    expect(slots()[0].props.dateTime).toBe('00:00');
+    act(() => textButton('Show from now').props.onClick());
+    expect(slots()[0].props.dateTime).toBe('08:00');
+    const nodes = view.root.findAll(node => typeof node.type === 'string');
+    expect(
+      nodes.indexOf(
+        view.root.findByProps({'aria-label': 'Shittapointment ratings'}),
+      ),
+    ).toBeGreaterThan(
+      nodes.indexOf(
+        view.root.findByProps({'aria-label': 'Time slots for Upstairs'}),
+      ),
+    );
+
+    act(() =>
+      view.root
+        .findByProps({'aria-label': 'View your 08:45 shittapointment'})
+        .props.onClick(),
+    );
+    expect(changeSlot).not.toHaveBeenCalled();
+    const detail = view.root.findByProps({
+      'aria-label': 'Your shittapointment',
+    });
+    expect(
+      detail.findAllByType('div').some(node => node.children.includes('08:45')),
+    ).toBe(true);
+    await act(async () => {
+      await textButton('Cancel shittapointment').props.onClick();
+    });
+    expect(changeSlot).toHaveBeenCalledWith('up', '2026-12-09', 35, true);
+  } finally {
+    if (view) {
+      act(() => view.unmount());
+    }
+    jest.useRealTimers();
+  }
+});
+
+it('excludes the skipped hour when local clocks spring forward', () => {
+  expect([...skippedSlots('2027-03-28', 'Europe/Berlin')]).toEqual([
+    8, 9, 10, 11,
+  ]);
+  expect(skippedSlots('2027-03-29', 'Europe/Berlin').size).toBe(0);
+  expect(skippedSlots('2027-10-31', 'Europe/Berlin').size).toBe(0);
 });

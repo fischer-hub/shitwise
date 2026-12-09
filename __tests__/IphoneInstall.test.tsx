@@ -42,6 +42,11 @@ it('keeps the invite fragment when an iPhone guest continues to the app', () => 
         </IphoneInstall>,
       );
     });
+    const brand = view.root.findByType('h1');
+    expect(brand.findByProps({alt: 'Shitwise'}).type).toBe('img');
+    expect(brand.findByProps({className: 'trip-brand-icon'}).props.src).toBe(
+      './icon-192.png',
+    );
     const button = view.root.findByType('button');
     expect(button.children).toContain('Continue to invite');
     const steps = view.root.findAllByType('li');
