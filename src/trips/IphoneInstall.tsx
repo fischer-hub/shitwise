@@ -57,8 +57,7 @@ export default function IphoneInstall({children}: {children: ReactNode}) {
             </div>
           </div>
           <p>
-            With <strong>Compact</strong> tabs on iOS 26, tap{' '}
-            <strong>More (⋯)</strong> to the right of the address bar at the
+            Tap <strong>More (⋯)</strong> to the right of the address bar at the
             bottom, then tap <strong>Share</strong>. If the toolbar has shrunk,
             scroll up a little.
           </p>
@@ -97,8 +96,7 @@ export default function IphoneInstall({children}: {children: ReactNode}) {
           </div>
           <p>
             Scroll down the Share sheet and tap{' '}
-            <strong>Add to Home Screen</strong>. If it’s missing, scroll to the
-            bottom and add it under <strong>Edit Actions</strong>.
+            <strong>Add to Home Screen</strong>.
           </p>
         </li>
         <li>
