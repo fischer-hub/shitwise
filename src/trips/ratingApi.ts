@@ -9,6 +9,42 @@ export type BathroomRating = Rating & {
   guest: {display_name: string};
 };
 
+export type VisitRatingBooking = {
+  bathroom_id: string;
+  booking_date: string;
+  slot: number;
+};
+
+export type VisitRatingPrompt = VisitRatingBooking & {
+  bathroom_name: string;
+  trip_name: string;
+};
+
+export async function nextVisitRatingPrompt(signal: AbortSignal) {
+  const {data, error, status} = await getSupabaseClient()
+    .rpc('next_visit_rating_prompt', {}, {get: true})
+    .abortSignal(signal)
+    .maybeSingle<VisitRatingPrompt>();
+  if (error) {
+    throw {...error, status};
+  }
+  return data;
+}
+
+export async function declineVisitRatingPrompt(booking: VisitRatingBooking) {
+  const {error, status} = await getSupabaseClient().rpc(
+    'decline_visit_rating_prompt',
+    {
+      p_bathroom: booking.bathroom_id,
+      p_date: booking.booking_date,
+      p_slot: booking.slot,
+    },
+  );
+  if (error) {
+    throw {...error, status};
+  }
+}
+
 export async function listVisitRatings(
   bathroom: string,
   day: string,

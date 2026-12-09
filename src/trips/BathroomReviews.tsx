@@ -7,6 +7,7 @@ import {
   saveBathroomRating,
   saveVisitRating,
   VisitRating,
+  VisitRatingBooking,
 } from './ratingApi';
 import {Bathroom, SlotBooking} from './tripApi';
 import {errorMessage} from './serviceError';
@@ -15,7 +16,7 @@ import {slotTime} from './tripTime';
 type RatingTarget = {kind: 'visit'; slot: number} | {kind: 'bathroom'};
 const stars = [1, 2, 3, 4, 5];
 
-function RatingForm({
+export function RatingForm({
   label,
   value,
   onSave,
@@ -118,12 +119,14 @@ export default function BathroomReviews({
   userId,
   visits,
   tripEnded,
+  onVisitRated,
 }: {
   bathroom: Bathroom;
   day: string;
   userId: string;
   visits: SlotBooking[];
   tripEnded: boolean;
+  onVisitRated?: (booking: VisitRatingBooking) => void;
 }) {
   const [visitRatings, setVisitRatings] = useState<VisitRating[]>([]);
   const [bathroomRatings, setBathroomRatings] = useState<BathroomRating[]>([]);
@@ -177,6 +180,11 @@ export default function BathroomReviews({
         ...current.filter(entry => entry.slot !== targetRating.slot),
         {...rating, slot: targetRating.slot},
       ]);
+      onVisitRated?.({
+        bathroom_id: bathroomId,
+        booking_date: day,
+        slot: targetRating.slot,
+      });
     } else {
       await saveBathroomRating(bathroomId, rating);
       setBathroomRatings(current => [

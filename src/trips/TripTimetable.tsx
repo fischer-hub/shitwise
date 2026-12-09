@@ -11,6 +11,7 @@ import {
 } from './tripApi';
 import {shiftDay, skippedSlots, slotTime, tripClock} from './tripTime';
 import BathroomReviews from './BathroomReviews';
+import type {VisitRatingBooking} from './ratingApi';
 import {errorMessage} from './serviceError';
 
 const hours = Array.from({length: 24}, (_, hour) => hour);
@@ -85,10 +86,14 @@ export default function TripTimetable({
   trip,
   userId,
   ratingsOnly = false,
+  ratingsVersion = 0,
+  onVisitRated,
 }: {
   trip: Trip;
   userId: string;
   ratingsOnly?: boolean;
+  ratingsVersion?: number;
+  onVisitRated?: (booking: VisitRatingBooking) => void;
 }) {
   const [clock, setClock] = useState(() => tripClock(trip.time_zone));
   const [day, setDay] = useState(() => {
@@ -247,12 +252,8 @@ export default function TripTimetable({
         setRequestedSlot(slot);
       } else {
         setRequestedSlot(undefined);
+        setNotice('Shittapointment canceled.');
       }
-      setNotice(
-        cancel
-          ? 'Shittapointment canceled.'
-          : `Booked ${room.name} at ${slotTime(slot)}.`,
-      );
     } catch (failure) {
       setBookingError(errorMessage(failure));
     } finally {
@@ -290,12 +291,13 @@ export default function TripTimetable({
   const reviews =
     ready && room && (completedVisits.length > 0 || tripEnded) ? (
       <BathroomReviews
-        key={`${room.id}:${day}:${ratingsOnly ? version : 0}`}
+        key={`${room.id}:${day}:${ratingsOnly ? version : 0}:${ratingsVersion}`}
         bathroom={room}
         day={day}
         userId={userId}
         visits={completedVisits}
         tripEnded={tripEnded}
+        onVisitRated={onVisitRated}
       />
     ) : null;
 
@@ -496,16 +498,28 @@ export default function TripTimetable({
       ) : null}
       {!ready && !readError ? <p role="status">Loading timetable…</p> : null}
       {ready && room && day >= clock.day ? (
-        <p className="trip-next-guest">
-          <strong>Up next</strong>{' '}
-          {nextBooking
-            ? `${
-                nextBooking.user_id === userId
-                  ? 'You'
-                  : nextBooking.guest.display_name
-              } · ${slotTime(nextBooking.slot)}`
-            : 'No upcoming shittapointments for this day.'}
-        </p>
+        <div className="trip-next-guest">
+          <p>
+            <strong>Up next</strong>{' '}
+            {nextBooking
+              ? `${
+                  nextBooking.user_id === userId
+                    ? 'You'
+                    : nextBooking.guest.display_name
+                } · ${slotTime(nextBooking.slot)}`
+              : 'No upcoming shittapointments for this day.'}
+          </p>
+          {firstVisibleHour > 0 ? (
+            <button
+              type="button"
+              className="trip-day-view"
+              aria-expanded={showFullDay}
+              aria-controls="trip-time-slots"
+              onClick={() => setShowFullDay(value => !value)}>
+              {showFullDay ? 'Show from now' : 'Show full day'}
+            </button>
+          ) : null}
+        </div>
       ) : null}
       {tripEnded ? reviews : null}
       {ready && room && ownBooking ? (
@@ -536,24 +550,7 @@ export default function TripTimetable({
           {schedule}
         </details>
       ) : null}
-      {schedule && !tripEnded ? (
-        <>
-          {firstVisibleHour > 0 ? (
-            <button
-              type="button"
-              className="trip-day-view"
-              aria-expanded={showFullDay}
-              aria-controls="trip-time-slots"
-              onClick={() => setShowFullDay(value => !value)}>
-              {showFullDay ? 'Show from now' : 'Show full day'}
-            </button>
-          ) : null}
-          {firstFutureSlot < 96 ? (
-            <p className="trip-slot-hint">Tap a free time to book.</p>
-          ) : null}
-          {schedule}
-        </>
-      ) : null}
+      {!tripEnded ? schedule : null}
       {!tripEnded ? reviews : null}
     </section>
   );

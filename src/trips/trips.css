@@ -1,12 +1,14 @@
 :root {
+  --app-header-color: #f4edf7;
   color: #242025;
-  background: #fdfbfe;
+  background: var(--app-header-color);
   font: 16px/1.45 system-ui, sans-serif;
   accent-color: #694581;
 }
 
 body {
   margin: 0;
+  background: var(--app-header-color);
 }
 
 .trip-app {
@@ -118,7 +120,7 @@ body {
   display: block;
   margin: 0;
   padding: env(safe-area-inset-top, 0px) 0 0;
-  background: #f4edf7;
+  background: var(--app-header-color);
   border-color: #e2d8e7;
 }
 .trip-app-header-inner,
@@ -401,10 +403,6 @@ body {
   font-variant-numeric: tabular-nums;
   font-weight: 600;
 }
-.trip-app .trip-slot-hint {
-  color: #605863;
-  font-size: 0.875rem;
-}
 .trip-hour > button small {
   font-size: 0.75rem;
 }
@@ -605,15 +603,26 @@ body {
   font-size: 0.75rem;
 }
 
-.trip-day-view {
+.trip-next-guest {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
   margin-bottom: 8px;
-}
-
-.trip-app .trip-next-guest {
   padding: 8px 10px;
   border: 1px solid #e2d8e7;
   border-radius: 8px;
   background: #fff;
+}
+
+.trip-app .trip-next-guest p {
+  margin: 0;
+  min-width: 0;
+}
+
+.trip-day-view {
+  flex: none;
+  margin-inline-start: auto;
 }
 
 .trip-next-guest strong {
@@ -645,4 +654,24 @@ body {
   cursor: pointer;
   min-height: 44px;
   line-height: 44px;
+}
+
+.trip-startup-rating {
+  margin-bottom: 16px;
+  padding: 12px;
+  border: 1px solid #d9c7e2;
+  border-radius: 10px;
+  background: #f0e7f4;
+}
+.trip-startup-rating-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.trip-startup-rating-actions button {
+  border-radius: 8px;
+}
+.trip-startup-rating .review-form {
+  margin-inline: 0;
+  max-width: none;
 }

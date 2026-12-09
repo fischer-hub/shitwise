@@ -10,6 +10,8 @@ import {
   Trip,
 } from './tripApi';
 import TripTimetable from './TripTimetable';
+import StartupRatingPrompt from './StartupRatingPrompt';
+import type {VisitRatingBooking} from './ratingApi';
 import {tripClock} from './tripTime';
 import {errorMessage, unavailable} from './serviceError';
 import {
@@ -396,6 +398,8 @@ export default function TripApp() {
   const [loadVersion, setLoadVersion] = useState(0);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
+  const [ratedBooking, setRatedBooking] = useState<VisitRatingBooking>();
+  const [ratingsVersion, setRatingsVersion] = useState(0);
   const pending = useRef(false);
   const content = useRef<HTMLElement>(null);
   const setupHeading = useRef<HTMLHeadingElement>(null);
@@ -703,6 +707,14 @@ export default function TripApp() {
         ref={content}
         tabIndex={0}>
         <div className="trip-app-content">
+          {canOpenTrip && history.trips.length > 0 && invite === null ? (
+            <StartupRatingPrompt
+              key={userId}
+              visible={!creating}
+              rated={ratedBooking}
+              onSaved={() => setRatingsVersion(version => version + 1)}
+            />
+          ) : null}
           {loading ? <p role="status">Loading trips…</p> : null}
           {startupError ? (
             <div>
@@ -853,6 +865,8 @@ export default function TripApp() {
                     trip={trip}
                     userId={userId}
                     ratingsOnly
+                    ratingsVersion={ratingsVersion}
+                    onVisitRated={setRatedBooking}
                   />
                 </>
               ) : !startupError ? (
@@ -870,6 +884,8 @@ export default function TripApp() {
               key={trip.id}
               trip={trip}
               userId={userId}
+              ratingsVersion={ratingsVersion}
+              onVisitRated={setRatedBooking}
             />
           ) : null}
         </div>

@@ -160,7 +160,7 @@ it('refreshes after a booking conflict and allows the time in the other bathroom
     expect(changeSlot).toHaveBeenNthCalledWith(2, 'down', tomorrow, 32, false);
     expect(
       view.root.findAllByProps({role: 'status'}).flatMap(node => node.children),
-    ).toContain('Booked Downstairs at 08:00.');
+    ).not.toContain('Booked Downstairs at 08:00.');
   } finally {
     act(() => view.unmount());
   }
@@ -374,11 +374,12 @@ it('starts at the current hour, shows each bathroom’s next free slot, and keep
       'Next free 09:00',
       'Next free 08:30',
     ]);
-    expect(
-      view.root.findByProps({className: 'trip-next-guest'}).children,
-    ).toContain('You · 08:30');
+    const upNext = view.root.findByProps({className: 'trip-next-guest'});
+    expect(upNext.findByType('p').children).toContain('You · 08:30');
     expect(slots()[0].props.dateTime).toBe('08:00');
-    act(() => textButton('Show full day').props.onClick());
+    const dayToggle = upNext.findByType('button');
+    expect(dayToggle.children).toContain('Show full day');
+    act(() => dayToggle.props.onClick());
     expect(slots()[0].props.dateTime).toBe('00:00');
     act(() => textButton('Show from now').props.onClick());
     expect(slots()[0].props.dateTime).toBe('08:00');
