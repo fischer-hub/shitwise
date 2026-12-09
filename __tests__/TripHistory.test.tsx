@@ -12,13 +12,7 @@ jest.mock('../src/trips/TripTimetable', () => {
   const {createElement} = jest.requireActual<typeof React>('react');
   return {
     __esModule: true,
-    default: ({
-      trip,
-      tripHeading,
-    }: {
-      trip: Trip;
-      tripHeading?: React.ReactNode;
-    }) => createElement('TripTimetable', {trip}, tripHeading),
+    default: ({trip}: {trip: Trip}) => createElement('TripTimetable', {trip}),
   };
 });
 jest.mock('../src/trips/tripApi', () => ({
@@ -58,6 +52,9 @@ function setupBrowser() {
       },
       history: {
         replaceState: (_state: unknown, _title: string, address: URL) => {
+          url = new URL(address);
+        },
+        pushState: (_state: unknown, _title: string, address: URL) => {
           url = new URL(address);
         },
       },
@@ -103,12 +100,14 @@ it('remembers the name and last trip and shows past trips during a database outa
     expect(view.root.findAllByProps({'aria-label': 'Past trips'})).toHaveLength(
       0,
     );
-    const switchTrip = () =>
-      view.root.findByProps({
-        'aria-label': 'Switch trip, currently Spring weekend',
-      });
-    expect(switchTrip().props['aria-expanded']).toBe(false);
+    const link = (label: string) =>
+      view.root.findAllByType('a').find(node => node.children.includes(label))!;
+    const clickLink = (label: string) =>
+      act(() => link(label).props.onClick({button: 0, preventDefault() {}}));
     expect(readTripHistory().displayName).toBe('Alex');
+    clickLink('Trips');
+    expect(timetable()).toHaveLength(0);
+    expect(window.location.search).toContain('view=trips');
     act(() => button('New trip').props.onClick());
     expect(view.root.findByProps({name: 'displayName'}).props.value).toBe(
       'Alex',
@@ -117,10 +116,9 @@ it('remembers the name and last trip and shows past trips during a database outa
     expect(password.props.type).toBe('password');
     expect(password.props.required).toBe(true);
     expect(password.props.value ?? password.props.defaultValue).toBeUndefined();
-    act(() => button('Back to trip').props.onClick());
-    act(() => switchTrip().props.onClick());
+    act(() => button('Cancel').props.onClick());
     expect(view.root.findByProps({'aria-label': 'Past trips'})).toBeDefined();
-    act(() => button('Lisbon trip').props.onClick());
+    clickLink('Lisbon trip');
     expect(view.root.findAllByProps({'aria-label': 'Past trips'})).toHaveLength(
       0,
     );
@@ -135,8 +133,8 @@ it('remembers the name and last trip and shows past trips during a database outa
     expect(view.root.findByProps({role: 'alert'}).children).toContain(
       errorMessage({status: 503, message: 'Project paused'}),
     );
-    expect(button('Lisbon trip').props['aria-current']).toBe('true');
-    expect(button('Spring weekend')).toBeDefined();
+    expect(link('Lisbon trip').props['aria-current']).toBe('true');
+    expect(link('Spring weekend')).toBeDefined();
     expect(timetable()).toHaveLength(0);
     expect(readTripHistory().trips).toHaveLength(2);
 

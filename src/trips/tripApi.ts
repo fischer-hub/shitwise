@@ -170,6 +170,35 @@ export async function listSlots(
   return data;
 }
 
+export async function nextShittapointment(
+  trip: Trip,
+  userId: string,
+  today: string,
+  slot: number,
+  signal: AbortSignal,
+) {
+  const {data, error, status} = await getSupabaseClient()
+    .from('trip_bookings')
+    .select('booking_date,bathroom_id,slot')
+    .eq('trip_id', trip.id)
+    .eq('user_id', userId)
+    .gte('booking_date', trip.starts_on)
+    .lte('booking_date', trip.ends_on)
+    .or(
+      `and(booking_date.eq.${today},slot.gt.${slot}),booking_date.gt.${today}`,
+    )
+    .order('booking_date')
+    .order('slot')
+    .order('bathroom_id')
+    .limit(1)
+    .abortSignal(signal)
+    .maybeSingle<{booking_date: string; bathroom_id: string; slot: number}>();
+  if (error) {
+    throw {...error, status};
+  }
+  return data;
+}
+
 export async function changeSlot(
   bathroom: string,
   day: string,

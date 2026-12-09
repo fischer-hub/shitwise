@@ -1,8 +1,13 @@
-import {expect, it, jest} from '@jest/globals';
+import {beforeEach, expect, it, jest} from '@jest/globals';
 import React from 'react';
 import renderer, {act} from 'react-test-renderer';
 import TripTimetable from '../src/trips/TripTimetable';
-import {changeSlot, listBathrooms, listSlots} from '../src/trips/tripApi';
+import {
+  changeSlot,
+  listBathrooms,
+  listSlots,
+  nextShittapointment,
+} from '../src/trips/tripApi';
 import type {Trip} from '../src/trips/tripApi';
 import {skippedSlots} from '../src/trips/tripTime';
 import {
@@ -23,8 +28,70 @@ jest.mock('../src/trips/tripApi', () => ({
   changeSlot: jest.fn(),
   listBathrooms: jest.fn(),
   listSlots: jest.fn(),
+  nextShittapointment: jest.fn(),
   errorMessage: (error: Error) => error.message,
 }));
+
+beforeEach(() => {
+  jest.mocked(nextShittapointment).mockResolvedValue(null);
+});
+
+it('shows the next personal booking across bathrooms and opens its day and slot', async () => {
+  jest.useFakeTimers({now: new Date('2026-12-09T08:18:00Z')});
+  const trip: Trip = {
+    id: 'trip',
+    host_id: 'organizer',
+    name: 'Two bathrooms',
+    starts_on: '2026-12-09',
+    ends_on: '2026-12-10',
+    time_zone: 'UTC',
+  };
+  jest.mocked(listBathrooms).mockResolvedValue([
+    {id: 'up', name: 'Upstairs'},
+    {id: 'down', name: 'Downstairs'},
+  ]);
+  jest.mocked(nextShittapointment).mockResolvedValue({
+    booking_date: '2026-12-10',
+    bathroom_id: 'down',
+    slot: 32,
+  });
+  jest.mocked(listSlots).mockImplementation(async (_trip, date) =>
+    date === '2026-12-10'
+      ? [
+          {
+            bathroom_id: 'down',
+            slot: 32,
+            user_id: 'guest',
+            guest: {display_name: 'Guest'},
+          },
+        ]
+      : [],
+  );
+  let view: renderer.ReactTestRenderer | undefined;
+  try {
+    await act(async () => {
+      view = renderer.create(<TripTimetable trip={trip} userId="guest" />);
+    });
+    const card = view!.root.findByProps({className: 'trip-next-own'});
+    expect(card.findByProps({role: 'status'}).children[0]).toContain(
+      '08:00 · Downstairs',
+    );
+    await act(async () => card.findByType('button').props.onClick());
+    expect(listSlots).toHaveBeenLastCalledWith(
+      'trip',
+      '2026-12-10',
+      expect.anything(),
+    );
+    expect(
+      view!.root.findByProps({'aria-label': 'Your shittapointment'}),
+    ).toBeDefined();
+  } finally {
+    if (view) {
+      act(() => view!.unmount());
+    }
+    jest.useRealTimers();
+  }
+});
 
 it('refreshes after a booking conflict and allows the time in the other bathroom', async () => {
   const tomorrow = new Date(Date.now() + 86_400_000).toISOString().slice(0, 10);
@@ -91,9 +158,9 @@ it('refreshes after a booking conflict and allows the time in the other bathroom
     });
     expect(changeSlot).toHaveBeenNthCalledWith(1, 'up', tomorrow, 32, false);
     expect(changeSlot).toHaveBeenNthCalledWith(2, 'down', tomorrow, 32, false);
-    expect(view.root.findByProps({role: 'status'}).children).toContain(
-      'Booked Downstairs at 08:00.',
-    );
+    expect(
+      view.root.findAllByProps({role: 'status'}).flatMap(node => node.children),
+    ).toContain('Booked Downstairs at 08:00.');
   } finally {
     act(() => view.unmount());
   }
