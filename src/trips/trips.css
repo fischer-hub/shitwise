@@ -1,0 +1,172 @@
+:root {
+  color: #242025;
+  background: #fdfbfe;
+  font: 16px/1.45 system-ui, sans-serif;
+  accent-color: #694581;
+}
+
+body {
+  margin: 0;
+}
+
+.trip-app {
+  max-width: 760px;
+  margin: 0 auto;
+  padding: 18px 16px 36px;
+}
+
+.trip-app h1,
+.trip-app h2 {
+  margin: 0;
+  line-height: 1.2;
+}
+.trip-app h1 {
+  font-size: 1.3rem;
+}
+.trip-app h2 {
+  font-size: 1.2rem;
+}
+.trip-app p {
+  margin: 8px 0;
+}
+
+.trip-app button,
+.trip-app input,
+.trip-app textarea,
+.trip-app select {
+  box-sizing: border-box;
+  min-height: 42px;
+  border: 1px solid #b9aebe;
+  border-radius: 5px;
+  padding: 6px 10px;
+  font: inherit;
+  color: inherit;
+  background: #fff;
+}
+
+.trip-app button {
+  cursor: pointer;
+}
+.trip-app button:disabled {
+  cursor: default;
+}
+.trip-app button:disabled:not(.trip-booked) {
+  color: #6a626d;
+  background: #f3eff5;
+}
+.trip-app button:not(:disabled):hover {
+  border-color: #694581;
+}
+.trip-app button.trip-primary,
+.trip-app button[aria-pressed='true'] {
+  background: #694581;
+  color: #fff;
+  border-color: #694581;
+}
+
+.trip-app label {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+}
+.trip-app input,
+.trip-app textarea,
+.trip-app select {
+  width: 100%;
+}
+.trip-app-header,
+.trip-heading,
+.trip-actions,
+.trip-day {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.trip-app-header {
+  justify-content: space-between;
+  border-bottom: 1px solid #e8e0ec;
+  padding-bottom: 12px;
+  margin-bottom: 18px;
+}
+.trip-heading {
+  justify-content: space-between;
+  margin-bottom: 12px;
+  align-items: flex-start;
+}
+.trip-heading p {
+  color: #605863;
+}
+.trip-form {
+  display: grid;
+  gap: 12px;
+  max-width: 520px;
+  margin-bottom: 12px;
+}
+.trip-form button {
+  justify-self: start;
+}
+.trip-date-fields {
+  display: grid;
+  gap: 10px;
+  grid-template-columns: repeat(auto-fit, minmax(135px, 1fr));
+}
+.trip-invite {
+  display: grid;
+  gap: 6px;
+  max-width: 320px;
+}
+.trip-picker {
+  margin-bottom: 16px;
+}
+.trip-day {
+  margin: 10px 0;
+}
+.trip-day strong {
+  min-width: 112px;
+  text-align: center;
+}
+.trip-error {
+  color: #9c2525;
+}
+
+.trip-timetable {
+  display: grid;
+  row-gap: 4px;
+}
+.trip-hour {
+  display: grid;
+  align-items: center;
+  gap: 4px;
+  grid-template-columns: 3.4rem repeat(4, minmax(0, 1fr));
+  border-bottom: 1px solid #eee8f0;
+  padding-bottom: 4px;
+}
+.trip-hour > time {
+  color: #605863;
+  font-size: 0.875rem;
+}
+.trip-hour > button {
+  display: grid;
+  place-content: center;
+  gap: 1px;
+  min-height: 48px;
+  padding: 3px 2px;
+  overflow-wrap: anywhere;
+  font-size: 0.875rem;
+}
+.trip-hour > button small {
+  font-size: 0.75rem;
+}
+.trip-hour .trip-booked {
+  background: #ede3f2;
+  color: #4a3552;
+}
+@media (max-width: 380px) {
+  .trip-app {
+    padding-inline: 8px;
+  }
+  .trip-hour {
+    grid-template-columns: 2.5rem repeat(4, minmax(0, 1fr));
+  }
+}

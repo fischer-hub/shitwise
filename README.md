@@ -111,7 +111,7 @@ npm run preview:web
 
 The app is installable as a PWA once built and served over HTTPS. The following pieces are in place:
 
-- index.html contains the PWA meta tags (theme-color, mobile-web-app-capable, apple-mobile-web-app-capable, apple-mobile-web-app-status-bar-style, apple-mobile-web-app-title) and the web app manifest link.
+- index.html contains the PWA meta tags. The production build injects the manifest link and service worker registration.
 - vite.config.ts configures vite-plugin-pwa with a web app manifest (name, short_name, description, start_url, display: standalone, background_color, theme_color, icons including a maskable icon) and generates a service worker via Workbox.
 - public/ contains the icons (favicon.svg, icon-192.png, icon-512.png, maskable-icon-512.png, apple-touch-icon.png).
 
@@ -121,3 +121,24 @@ The app is installable as a PWA once built and served over HTTPS. The following 
 - **iOS (Safari):** open the deployed app URL in Safari, tap the Share button, then "Add to Home screen". The app opens standalone.
 
 The service worker enables offline caching of the app shell (via Workbox precache).
+
+## Supabase setup
+
+1. Open a Supabase project with the Data API enabled. Run the [trip migration](supabase/migrations/20261209010000_create_trip_booking.sql) in the SQL Editor. Enable **Allow anonymous sign-ins** in Authentication settings. The trip tables use row-level security so only members can read their trip and bookings. The earlier `shittapointments` migration is for the native prototype.
+2. Copy `.env.example` to `.env.local`. Set `VITE_SUPABASE_URL` to the project URL and `VITE_SUPABASE_PUBLISHABLE_KEY` to its publishable key or legacy `anon` key. Vite embeds both values in the browser bundle, so use the public client key.
+3. On a fresh checkout, install dependencies with `npm ci --legacy-peer-deps`. Run `npm run web` and open the localhost URL Vite prints.
+
+## Test a trip on localhost
+
+1. Create a trip for tomorrow with two bathroom names on separate lines, such as Upstairs and Downstairs.
+2. Choose **Invite friends** and copy the link. Open it in a private window or another browser profile and join under a different name. The browser stores each guest session. Clearing its site data discards that identity.
+3. Open Upstairs in both windows before either person books. Book the same future slot in both. The first booking succeeds, and the second shows a conflict. Switch to Downstairs and book the same time there. Reload both windows to verify that both bookings persisted.
+4. Cancel a booking as its owner and verify that the other guest can now book the slot.
+
+The [database regression test](supabase/tests/trip_booking.sql) uses two authenticated users to check collision handling and cancellation. It also checks that a third user cannot read booking details. Run it against a local Supabase test database with `psql -v ON_ERROR_STOP=1 -f supabase/tests/trip_booking.sql`. It rolls back the test data.
+
+## GitHub Pages
+
+Pushes to `pwa` build and deploy through the [Pages workflow](.github/workflows/pages.yml). The repository's Pages source is GitHub Actions. Set `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY` as repository Actions variables before deploying. The workflow tests the app and publishes `dist/`. The asset URLs, manifest, and service worker are relative to the repository path.
+
+On iPhone, the site shows Home Screen instructions on the first visit in a browser tab. Guests opening an invite can continue directly to the join form.

@@ -1,115 +1,175 @@
-import React, {useState} from 'react';
-import { Modal, StyleSheet, Text, View, Pressable, TouchableOpacity } from 'react-native';
+import React, {useRef, useState} from 'react';
+import {Modal, Pressable, StyleSheet, Text, View} from 'react-native';
 import DatePicker from 'react-native-date-picker';
-import { format, minTime, isBefore } from 'date-fns'
-import { TouchableWithoutFeedback } from 'react-native';
-import { shitwiseDB } from './supabaseConfig';
-import myName from "../helper";
-
-
-
-type shitListEntry = {
-  dateBegin: Date | undefined;
-  dateEnd: Date | undefined;
-  name: string;
-};
-
+import {format} from 'date-fns';
+import {Booking} from '../bookings';
 
 const renderDate = (date: Date | undefined, title: string) => {
-  if(!date){
-    return title
-  }else{
-    return format(date, 'dd.MM.yy - HH:mm')
+  if (!date) {
+    return title;
+  } else {
+    return format(date, 'dd.MM.yy - HH:mm');
   }
-}
+};
 
+type Props = {
+  name: string;
+  onSave: (booking: Booking) => Promise<void>;
+};
 
-const AddShitBtnComponent = (props: any) => {
+const AddShitBtnComponent = ({name, onSave}: Props) => {
   const [modalVisible, setModalVisible] = useState(false);
-  const [begin, setDateBegin] = useState<undefined|Date>(undefined);
-  const [end, setDateEnd] = useState<undefined|Date>(undefined);
+  const [begin, setDateBegin] = useState<Date>();
+  const [end, setDateEnd] = useState<Date>();
   const [open1, setOpen1] = useState(false);
   const [open2, setOpen2] = useState(false);
-  let addToList = props.addToList
+  const [saving, setSaving] = useState(false);
+  const [saveError, setSaveError] = useState('');
+  const pendingSave = useRef(false);
 
-  const addShittapointment = async (shittapointment: shitListEntry) => {
+  const closeModal = () => {
+    if (!pendingSave.current) {
+      setModalVisible(false);
+      setOpen1(false);
+      setOpen2(false);
+    }
+  };
 
-    shittapointment.dateBegin ??= new Date()
-    shittapointment.dateEnd ??= new Date()
-    
-    const { error } = await shitwiseDB.from('shittapointments').insert({ begin: format(shittapointment.dateBegin, 'MM-dd-y HH:mm:SS'), end: format(shittapointment.dateEnd, 'MM-dd-y HH:mm:SS'), name: shittapointment.name })
-    
-    console.log(error)
-    addToList(shittapointment)
-  
-  
-  }
+  const confirmBooking = async () => {
+    if (pendingSave.current) {
+      return;
+    }
+    if (!begin || !end || !Number.isFinite(+begin) || !Number.isFinite(+end)) {
+      setSaveError('Choose a start and end time.');
+      return;
+    }
+    if (end <= begin) {
+      setSaveError('The end time must be after the start time.');
+      return;
+    }
+
+    pendingSave.current = true;
+    setSaving(true);
+    setSaveError('');
+    try {
+      await onSave({dateBegin: begin, dateEnd: end, name});
+      setModalVisible(false);
+      setOpen1(false);
+      setOpen2(false);
+    } catch (error) {
+      const detail =
+        error instanceof Error ? error.message : 'Please try again.';
+      setSaveError(`Could not save booking. ${detail}`);
+    } finally {
+      pendingSave.current = false;
+      setSaving(false);
+    }
+  };
 
   return (
     <View>
-      <Modal animationType="fade" transparent={true} visible={modalVisible} onRequestClose={() => setModalVisible(false)} >
-        <TouchableOpacity style={{flex:1}} onPress={() => {setModalVisible(false)}}>
-          <View style={styles.modalOverlay}>
-            <TouchableWithoutFeedback>
-              <View style={styles.modalWindow}>
-                <View style={styles.dialogueTitle}>
-                  <Text style={styles.dialogueTitleText}>Add Shitappointment</Text>
-                </View>
-                <View style={styles.dialogueBtnsView}>
-                  {/* We can probably get rid of these two pressables by putting them in one component and passing the title and onpress fct as props but oh well im too lazy rn */}
-                  <Pressable style={styles.dialogueBtns} onPress={() => setOpen1(true)}>
-                    <Text style={styles.dialogueBtnsText}>{renderDate(begin, 'Begin')}</Text>
-                  </Pressable>
-                  <DatePicker modal={true} mode='datetime' open={open1} date={new Date()}
-                    onConfirm={(date) => {
-                      setOpen1(false)
-                      setDateBegin(date)
-                    }}
-                    onCancel={() => {
-                      setOpen1(false)
-                    }}
-                  />
-                </View>
-                <View style={styles.dialogueBtnsView}>
-                  <Pressable style={styles.dialogueBtns} onPress={() => setOpen2(true)}>
-                    <Text style={styles.dialogueBtnsText}>{renderDate(end, 'End')}</Text>
-                  </Pressable>
-                  <DatePicker modal={true} mode='datetime' open={open2} date={new Date()}
-                    onConfirm={(date) => {
-                      setOpen2(false)
-                      setDateEnd(date)
-                    }}
-                    onCancel={() => {
-                      setOpen2(false)
-                    }}
-                  />
-                </View>
-                <View style={styles.dialogueBtnsView}>
-                  <Pressable style={styles.confirmBtn} onPress={() => {setModalVisible(false); addShittapointment({dateBegin: begin, dateEnd: end, name: props.myName})}}>
-                    <Text style={styles.confirmBtnText}>Confirm</Text>
-                  </Pressable>
-                </View>
-              </View>
-            </TouchableWithoutFeedback>
+      <Modal
+        animationType="fade"
+        transparent={true}
+        visible={modalVisible}
+        onRequestClose={closeModal}>
+        <View style={styles.modalOverlay}>
+          <Pressable
+            accessibilityLabel="Close booking dialog"
+            style={StyleSheet.absoluteFill}
+            onPress={closeModal}
+          />
+          <View style={styles.modalWindow}>
+            <View style={styles.dialogueTitle}>
+              <Text style={styles.dialogueTitleText}>Add Shitappointment</Text>
+            </View>
+            <View style={styles.dialogueBtnsView}>
+              <Pressable
+                style={styles.dialogueBtns}
+                disabled={saving || open2}
+                onPress={() => setOpen1(true)}>
+                <Text style={styles.dialogueBtnsText}>
+                  {renderDate(begin, 'Begin')}
+                </Text>
+              </Pressable>
+              <DatePicker
+                modal={true}
+                mode="datetime"
+                open={open1}
+                date={begin ?? new Date()}
+                onConfirm={date => {
+                  setOpen1(false);
+                  setDateBegin(date);
+                }}
+                onCancel={() => {
+                  setOpen1(false);
+                }}
+              />
+            </View>
+            <View style={styles.dialogueBtnsView}>
+              <Pressable
+                style={styles.dialogueBtns}
+                disabled={saving || open1}
+                onPress={() => setOpen2(true)}>
+                <Text style={styles.dialogueBtnsText}>
+                  {renderDate(end, 'End')}
+                </Text>
+              </Pressable>
+              <DatePicker
+                modal={true}
+                mode="datetime"
+                open={open2}
+                date={end ?? begin ?? new Date()}
+                onConfirm={date => {
+                  setOpen2(false);
+                  setDateEnd(date);
+                }}
+                onCancel={() => {
+                  setOpen2(false);
+                }}
+              />
+            </View>
+            <View style={styles.dialogueBtnsView}>
+              <Pressable
+                style={styles.confirmBtn}
+                disabled={saving || open1 || open2}
+                onPress={confirmBooking}>
+                <Text style={styles.confirmBtnText}>
+                  {saving ? 'Saving…' : 'Confirm'}
+                </Text>
+              </Pressable>
+            </View>
+            {saveError ? (
+              <Text accessibilityRole="alert" style={styles.saveError}>
+                {saveError}
+              </Text>
+            ) : null}
           </View>
-        </TouchableOpacity>
+        </View>
       </Modal>
       <View style={styles.addShitBtnView}>
-        <Pressable style={styles.addShitBtn} onPress={() => {setModalVisible(true); setDateBegin(undefined); setDateEnd(undefined)}}>
+        <Pressable
+          style={styles.addShitBtn}
+          onPress={() => {
+            setModalVisible(true);
+            setDateBegin(undefined);
+            setDateEnd(undefined);
+            setSaveError('');
+          }}>
           <Text style={styles.addShitBtnText}>+</Text>
         </Pressable>
       </View>
     </View>
-  )
-}
+  );
+};
 
 const styles = StyleSheet.create({
-  addShitBtnView:{
+  addShitBtnView: {
     position: 'absolute',
     bottom: 45,
     right: 45,
     alignItems: 'center',
-    justifyContent: 'center'
+    justifyContent: 'center',
   },
   addShitBtn: {
     backgroundColor: '#fef7ff',
@@ -136,27 +196,31 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     backgroundColor: '#fef7ff',
     width: '70%',
-    height: '30%',
+    maxWidth: 480,
     borderRadius: 25,
-    padding: 15
+    padding: 15,
   },
   button: {
     borderRadius: 20,
     padding: 10,
     elevation: 2,
   },
-  dialogueTitle: {
-    flex: 1
+  saveError: {
+    color: '#9b2020',
+    marginTop: 8,
   },
-  dialogueTitleText:{
+  dialogueTitle: {
+    marginBottom: 8,
+  },
+  dialogueTitleText: {
     fontSize: 21,
     fontWeight: 'bold',
-    color: 'black'
+    color: 'black',
   },
   dialogueBtnsView: {
-    flex: 1,
+    marginVertical: 6,
     width: '90%',
-    alignItems: 'center'
+    alignItems: 'center',
   },
   dialogueBtns: {
     borderRadius: 50,
@@ -165,7 +229,7 @@ const styles = StyleSheet.create({
     paddingVertical: 4,
     paddingHorizontal: 10,
     width: '100%',
-    alignItems: 'center'
+    alignItems: 'center',
   },
   confirmBtn: {
     borderRadius: 50,
@@ -173,17 +237,17 @@ const styles = StyleSheet.create({
     paddingVertical: 4,
     paddingHorizontal: 10,
     width: '100%',
-    alignItems: 'center'
+    alignItems: 'center',
   },
   confirmBtnText: {
     fontSize: 17,
     color: '#fef7ff',
-    fontWeight: 'bold'
+    fontWeight: 'bold',
   },
   dialogueBtnsText: {
     fontSize: 17,
     color: '#845ec2',
-    fontWeight: 'bold'
-  }
-})
-export default AddShitBtnComponent
+    fontWeight: 'bold',
+  },
+});
+export default AddShitBtnComponent;

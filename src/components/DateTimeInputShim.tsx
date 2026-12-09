@@ -1,76 +1,42 @@
-import React, { useState, useEffect } from 'react';
-import { View, StyleSheet, Text } from 'react-native';
+import React, {useState} from 'react';
+import {format} from 'date-fns';
+
+const inputContainerStyle = {marginTop: 8};
 
 type DatePickerProps = {
   open?: boolean;
-  date?: Date;
-  mode?: string;
+  date: Date;
   onConfirm?: (date: Date) => void;
   onCancel?: () => void;
-  modal?: boolean;
 };
 
-const toDateLocalValue = (date: Date) => {
-  const pad = (n: number) => String(n).padStart(2, '0');
-  return (
-    date.getFullYear() +
-    '-' +
-    pad(date.getMonth() + 1) +
-    '-' +
-    pad(date.getDate()) +
-    'T' +
-    pad(date.getHours()) +
-    ':' +
-    pad(date.getMinutes())
-  );
-};
-
-const DatePicker = (props: DatePickerProps) => {
-  const { open, date, onConfirm, onCancel } = props;
-  const [value, setValue] = useState<string>(date ? toDateLocalValue(date) : '');
-
-  useEffect(() => {
-    setValue(date ? toDateLocalValue(date) : '');
-  }, [date]);
-
-  if (!open) {
-    return null;
-  }
+function DateTimeInput({date, onConfirm, onCancel}: DatePickerProps) {
+  const [value, setValue] = useState(() => format(date, "yyyy-MM-dd'T'HH:mm"));
+  const selection = new Date(value);
 
   return (
-    <View style={styles.datePickerContainer}>
+    <div style={inputContainerStyle}>
       <input
-        style={styles.datePickerInput}
+        aria-label="Booking date and time"
         type="datetime-local"
         value={value}
-        onChange={(e) => {
-          const newValue = e.target.value;
-          setValue(newValue);
-          if (newValue && onConfirm) {
-            onConfirm(new Date(newValue));
-          }
-        }}
+        onChange={event => setValue(event.currentTarget.value)}
       />
-    </View>
+      <div>
+        <button type="button" onClick={onCancel}>
+          Cancel
+        </button>
+        <button
+          type="button"
+          disabled={!Number.isFinite(+selection)}
+          onClick={() => onConfirm?.(selection)}>
+          Set time
+        </button>
+      </div>
+    </div>
   );
-};
+}
 
-const styles = StyleSheet.create({
-  datePickerContainer: {
-    flex: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  datePickerInput: {
-    width: '100%',
-    backgroundColor: '#b7a1d4',
-    borderRadius: 10,
-    paddingHorizontal: 10,
-    paddingVertical: 5,
-    color: 'black',
-    fontSize: 16,
-  },
-});
-
-export default DatePicker;
-
+export default function DatePicker(props: DatePickerProps) {
+  return props.open ? <DateTimeInput {...props} /> : null;
+}

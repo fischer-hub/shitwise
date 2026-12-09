@@ -1,0 +1,177 @@
+import {getSupabaseClient} from '../components/supabaseConfig';
+
+export type Trip = {
+  id: string;
+  host_id: string;
+  name: string;
+  starts_on: string;
+  ends_on: string;
+  time_zone: string;
+};
+
+export type Bathroom = {
+  id: string;
+  name: string;
+};
+
+export type SlotBooking = {
+  bathroom_id: string;
+  slot: number;
+  user_id: string;
+  guest: {display_name: string};
+};
+
+export type TripSetup = {
+  name: string;
+  startsOn: string;
+  endsOn: string;
+  timeZone: string;
+  displayName: string;
+  bathrooms: string[];
+};
+
+export async function savedUser() {
+  const {data, error} = await getSupabaseClient().auth.getSession();
+  if (error) {
+    throw error;
+  }
+  return data.session?.user;
+}
+
+export async function ensureGuest() {
+  const existing = await savedUser();
+  if (existing) {
+    return existing;
+  }
+
+  const {data, error} = await getSupabaseClient().auth.signInAnonymously();
+  if (error || !data.user) {
+    throw new Error(error?.message ?? 'Could not start your guest session.');
+  }
+  return data.user;
+}
+
+export async function listTrips(): Promise<Trip[]> {
+  const {data, error} = await getSupabaseClient()
+    .from('trips')
+    .select('id,host_id,name,starts_on,ends_on,time_zone')
+    .order('starts_on', {ascending: false})
+    .returns<Trip[]>();
+  if (error) {
+    throw error;
+  }
+  return data;
+}
+
+export async function createTrip(setup: TripSetup): Promise<string> {
+  const {data, error} = await getSupabaseClient()
+    .rpc('create_trip', {
+      p_name: setup.name,
+      p_starts_on: setup.startsOn,
+      p_ends_on: setup.endsOn,
+      p_time_zone: setup.timeZone,
+      p_display_name: setup.displayName,
+      p_bathrooms: setup.bathrooms,
+    })
+    .returns<string>();
+  if (error) {
+    throw error;
+  }
+  if (!data) {
+    throw new Error('Trip setup did not return a trip.');
+  }
+  return data;
+}
+
+export async function joinTrip(
+  token: string,
+  displayName: string,
+): Promise<string> {
+  const {data, error} = await getSupabaseClient()
+    .rpc('join_trip', {
+      p_token: token,
+      p_display_name: displayName,
+    })
+    .returns<string>();
+  if (error) {
+    throw error;
+  }
+  if (!data) {
+    throw new Error('The invite did not return a trip.');
+  }
+  return data;
+}
+
+export async function inviteFor(trip: string): Promise<string | null> {
+  const {data, error} = await getSupabaseClient()
+    .rpc('get_trip_invite', {
+      p_trip: trip,
+    })
+    .returns<string | null>();
+  if (error) {
+    throw error;
+  }
+  return data;
+}
+
+export async function listBathrooms(
+  trip: string,
+  signal: AbortSignal,
+): Promise<Bathroom[]> {
+  const {data, error} = await getSupabaseClient()
+    .from('bathrooms')
+    .select('id,name')
+    .eq('trip_id', trip)
+    .order('position')
+    .abortSignal(signal)
+    .returns<Bathroom[]>();
+  if (error) {
+    throw error;
+  }
+  return data;
+}
+
+export async function listSlots(
+  trip: string,
+  day: string,
+  signal: AbortSignal,
+): Promise<SlotBooking[]> {
+  const {data, error} = await getSupabaseClient()
+    .from('trip_bookings')
+    .select('bathroom_id,slot,user_id,guest:trip_members!inner(display_name)')
+    .eq('trip_id', trip)
+    .eq('booking_date', day)
+    .abortSignal(signal)
+    .returns<SlotBooking[]>();
+  if (error) {
+    throw error;
+  }
+  return data;
+}
+
+export async function changeSlot(
+  bathroom: string,
+  day: string,
+  slot: number,
+  cancel: boolean,
+) {
+  const {error} = await getSupabaseClient().rpc(
+    cancel ? 'cancel_trip_slot' : 'book_trip_slot',
+    {
+      p_bathroom: bathroom,
+      p_date: day,
+      p_slot: slot,
+    },
+  );
+  if (error?.code === '23505') {
+    throw new Error('Someone already booked that slot. Pick another time.');
+  }
+  if (error) {
+    throw error;
+  }
+}
+
+export function errorMessage(error: unknown) {
+  const message = (error as {message?: unknown} | null)?.message;
+  return typeof message === 'string' ? message : 'Please try again.';
+}

@@ -1,68 +1,92 @@
-import React, { useState } from 'react';
-import { View, StyleSheet, Image } from 'react-native';
+import React, {useCallback, useEffect, useRef, useState} from 'react';
+import {StyleSheet, View} from 'react-native';
+import AddShitBtnComponent from '../components/AddShitBtnComponent';
 import NextShitterComponent from '../components/NextShitterComponent';
 import ShitListComponent from '../components/ShitListComponent';
-import { compareDesc } from 'date-fns';
-import AddShitBtnComponent from '../components/AddShitBtnComponent';
 import StatusBarComponent from '../components/StatusBarComponent';
-import { shitwiseDB } from '../components/supabaseConfig';
+import {
+  Booking,
+  BookingNavigation,
+  loadBookings,
+  saveBooking,
+} from '../bookings';
 
+const myName = 'bARBS';
 
-type shitListEntry = {
-  dateBegin: Date | undefined;
-  dateEnd: Date | undefined;
-  name: string;
-};
+const HomeScreen = ({navigation}: {navigation: BookingNavigation}) => {
+  const [bookings, setBookings] = useState<Booking[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState('');
+  const activeLoad = useRef<AbortController>();
 
-const compShitListEntries = ( a: shitListEntry, b: shitListEntry ) => {
-  a.dateBegin ??= new Date()
-  b.dateBegin ??= new Date()
-  return compareDesc(a.dateBegin, b.dateBegin);
-};
+  const refresh = useCallback(async () => {
+    activeLoad.current?.abort();
+    const request = new AbortController();
+    activeLoad.current = request;
+    setLoading(true);
+    setLoadError('');
 
-
-const myName = "bARBS";
-
-
-const HomeScreen = ({navigation}: {navigation: any}) => {
-
-  const [data, setData] = useState<shitListEntry[]>([
-    {
-      dateBegin: new Date(1995, 6, 2),
-      dateEnd: new Date(1995, 6, 5),
-      name: 'Yoyo',
+    try {
+      const saved = await loadBookings(request.signal);
+      if (!request.signal.aborted) {
+        setBookings(saved);
+      }
+    } catch (error) {
+      if (!request.signal.aborted) {
+        setLoadError(
+          error instanceof Error ? error.message : 'Please try again.',
+        );
+      }
+    } finally {
+      if (!request.signal.aborted) {
+        setLoading(false);
+      }
     }
-  ]);
+  }, []);
 
-  const addToList = (shittapointment: shitListEntry) => {
-    // Update the state with the new item
-    setData((prevData) => [...prevData, shittapointment]);
-    console.log(data)
+  useEffect(() => {
+    refresh();
+    return () => activeLoad.current?.abort();
+  }, [refresh]);
+
+  const addBooking = async (booking: Booking) => {
+    await saveBooking(booking);
+    setBookings(previous =>
+      [...previous, booking].sort((a, b) => +a.dateBegin - +b.dateBegin),
+    );
+    refresh();
   };
 
-  return(
+  return (
     <View style={styles.container}>
-      <StatusBarComponent/>
+      <StatusBarComponent />
       <View style={styles.nextShitterDisplay}>
-        <NextShitterComponent shitList = {data.sort(compShitListEntries)}/>
+        <NextShitterComponent bookings={bookings} loading={loading} />
       </View>
       <View style={styles.shitListDisplay}>
-        <ShitListComponent shitList = {data.sort(compShitListEntries)} setList = {setData} navigationObj = {navigation}/>
+        <ShitListComponent
+          bookings={bookings}
+          loading={loading}
+          loadError={loadError}
+          onRefresh={refresh}
+          navigation={navigation}
+        />
       </View>
-      <AddShitBtnComponent myName = {myName} addToList = {addToList}/>
+      <AddShitBtnComponent name={myName} onSave={addBooking} />
     </View>
-  )
-}
+  );
+};
 
 const styles = StyleSheet.create({
   container: {
-    flex: 1
+    flex: 1,
   },
   nextShitterDisplay: {
-    flex: 35
+    flex: 35,
   },
   shitListDisplay: {
-    flex: 65
-  }
-})
-export default HomeScreen
+    flex: 65,
+  },
+});
+
+export default HomeScreen;

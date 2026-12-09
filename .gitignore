@@ -67,3 +67,11 @@ yarn-error.log
 
 # vite
 /dist/
+/dev-dist/
+
+# Local Supabase settings
+.env
+.env.*
+!.env.example
+/supabase/.temp/
+/supabase/.branches/

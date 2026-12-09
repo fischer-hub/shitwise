@@ -1,16 +1,16 @@
-import React , {useState} from 'react';
-import { FlatList, StyleSheet, Text, View, RefreshControl, TouchableOpacity } from 'react-native';
-import { format, compareDesc, compareAsc } from "date-fns";
-import { shitwiseDB, channel } from './supabaseConfig';
-import JsonToShitappointmentObj from "../helper";
-import myName from "../helper";
-
-
-type shitListEntry = {
-  dateBegin: Date | undefined;
-  dateEnd: Date | undefined;
-  name: string;
-};
+import React from 'react';
+import {
+  Button,
+  FlatList,
+  Platform,
+  RefreshControl,
+  StyleSheet,
+  Text,
+  TouchableOpacity,
+  View,
+} from 'react-native';
+import {format} from 'date-fns';
+import {Booking, BookingNavigation} from '../bookings';
 
 const styles = StyleSheet.create({
   shitListContainer: {
@@ -18,23 +18,27 @@ const styles = StyleSheet.create({
     flex: 1,
     paddingTop: 20,
   },
+  status: {
+    marginHorizontal: 15,
+    marginBottom: 8,
+  },
   itemTitle: {
     fontSize: 22,
     fontWeight: 'bold',
-    color: 'black'
+    color: 'black',
   },
   itemDate: {
     fontSize: 18,
     fontWeight: 'bold',
-    color: 'black'
+    color: 'black',
   },
   itemMoreBtn: {
     flex: 1,
     marginLeft: 5,
     alignItems: 'flex-end',
-    justifyContent: 'center'
+    justifyContent: 'center',
   },
-  itemMoreIcon:{
+  itemMoreIcon: {
     fontSize: 39,
     color: '#845ec2',
   },
@@ -43,79 +47,82 @@ const styles = StyleSheet.create({
     borderRadius: 10,
     marginHorizontal: 15,
     marginVertical: 7,
-    padding:13,
-    flexDirection:'row',
-  }
+    padding: 13,
+    flexDirection: 'row',
+  },
 });
 
-
-const compShitListEntries = ( a: shitListEntry, b: shitListEntry ) => {
-  a.dateBegin ??= new Date(), 'dd.MM.yyyy';
-  b.dateBegin ??= new Date(), 'dd.MM.yyyy';
-  return compareAsc(a.dateBegin, b.dateBegin);
-};
-
-const renderShitListEntry = ( entry: shitListEntry, navigation: any ) => {
+const renderShitListEntry = (entry: Booking, navigation: BookingNavigation) => {
   return (
-    <TouchableOpacity onPress={() => navigation.navigate('ShitListEntryScreen', {entry})}>
+    <TouchableOpacity
+      onPress={() => navigation.navigate('ShitListEntryScreen', {entry})}>
       <View style={styles.shitListEntryContainer}>
         <View>
           <Text style={styles.itemTitle}>{entry.name}</Text>
-          <Text style={styles.itemDate}>Shittapointment: {format(entry.dateBegin ??= new Date(), 'dd.MM.yyyy')}</Text>
+          <Text style={styles.itemDate}>
+            Shittapointment: {format(entry.dateBegin, 'dd.MM.yyyy')}
+          </Text>
         </View>
         <View style={styles.itemMoreBtn}>
           <Text style={styles.itemMoreIcon}>›</Text>
         </View>
       </View>
     </TouchableOpacity>
-    );
+  );
 };
 
-const ShitListComponent = (props: any) => {
-  
-  const [refreshing, setRefreshing] = useState(false);
-  let data = props.shitList.length > 0 ? props.shitList.sort(compShitListEntries) : props.shitList;
-  let setList = props.setList
-  let navigation = props.navigationObj
+type Props = {
+  bookings: Booking[];
+  loading: boolean;
+  loadError: string;
+  navigation: BookingNavigation;
+  onRefresh: () => void;
+};
 
-  const onRefresh = async () => {
-    
-    setRefreshing(true);
-
-    let { data: shittapointments, error } = await shitwiseDB
-    .from('shittapointments')
-    .select('*')
-
-    if (shittapointments) {
-
-      let latestShitList: shitListEntry[] = [];
-
-      for(var shittapointment of shittapointments){
-
-        latestShitList.push({dateBegin: new Date(shittapointment['begin']), dateEnd: new Date(shittapointment['end']), name: shittapointment['name']})
-      }
-
-      setList(latestShitList)
-
-    }
-
-
-    setTimeout(function(){ setRefreshing(false) }, 1);
-  };
-  
+const ShitListComponent = ({
+  bookings,
+  loading,
+  loadError,
+  navigation,
+  onRefresh,
+}: Props) => {
   return (
     <View style={styles.shitListContainer}>
+      {loadError ? (
+        <Text accessibilityRole="alert" style={styles.status}>
+          Could not load bookings. {loadError}
+        </Text>
+      ) : null}
+      {Platform.OS === 'web' || loadError ? (
+        <View style={styles.status}>
+          <Button
+            title="Refresh bookings"
+            onPress={onRefresh}
+            disabled={loading}
+          />
+        </View>
+      ) : null}
       <FlatList
-        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
-        //extraData={refreshing}
-        data={data}
+        refreshControl={
+          Platform.OS === 'web' ? undefined : (
+            <RefreshControl refreshing={loading} onRefresh={onRefresh} />
+          )
+        }
+        data={bookings}
         renderItem={({item}) => renderShitListEntry(item, navigation)}
-        keyExtractor={(item, index) => index.toString()}
+        keyExtractor={(item, index) =>
+          `${item.dateBegin.toISOString()}-${item.name}-${index}`
+        }
+        ListEmptyComponent={
+          loadError ? null : (
+            <Text style={styles.status}>
+              {loading ? 'Loading bookings…' : 'No bookings yet.'}
+            </Text>
+          )
+        }
       />
     </View>
   );
 };
-
-
 
 export default ShitListComponent;
