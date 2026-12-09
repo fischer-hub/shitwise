@@ -81,6 +81,24 @@ begin
     null;
   end;
   perform public.cancel_trip_slot(downstairs, current_date + 1, 32::smallint);
+  perform public.book_trip_slot(downstairs, current_date + 1, 33::smallint);
+end;
+$$;
+
+select set_config('request.jwt.claim.sub', 'b1000000-0000-4000-8000-000000000001', true);
+do $$
+begin
+  if not exists (
+    select 1
+    from public.trip_bookings b
+    join public.trip_members m using (trip_id, user_id)
+    where b.trip_id = current_setting('test.trip')::uuid
+      and b.bathroom_id = current_setting('test.downstairs')::uuid
+      and b.booking_date = current_date + 1 and b.slot = 33
+      and m.display_name = 'Guest'
+  ) then
+    raise exception 'The host could not read the guest booking and display name';
+  end if;
 end;
 $$;
 

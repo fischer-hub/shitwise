@@ -20,6 +20,7 @@ export type SlotBooking = {
   user_id: string;
   guest: {display_name: string};
 };
+export type TripBooking = SlotBooking & {booking_date: string};
 
 export type TripSetup = {
   name: string;
@@ -168,6 +169,32 @@ export async function listSlots(
     throw {...error, status};
   }
   return data;
+}
+
+export async function listTripBookings(trip: string, signal: AbortSignal) {
+  const bookings: TripBooking[] = [];
+  const pageSize = 500;
+  for (let offset = 0; ; offset += pageSize) {
+    const {data, error, status} = await getSupabaseClient()
+      .from('trip_bookings')
+      .select(
+        'booking_date,bathroom_id,slot,user_id,guest:trip_members!inner(display_name)',
+      )
+      .eq('trip_id', trip)
+      .order('booking_date')
+      .order('slot')
+      .order('bathroom_id')
+      .range(offset, offset + pageSize - 1)
+      .abortSignal(signal)
+      .returns<TripBooking[]>();
+    if (error) {
+      throw {...error, status};
+    }
+    bookings.push(...data);
+    if (data.length < pageSize) {
+      return bookings;
+    }
+  }
 }
 
 export async function nextShittapointment(

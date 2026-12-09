@@ -6,6 +6,7 @@ import {
   changeSlot,
   listBathrooms,
   listSlots,
+  listTripBookings,
   nextShittapointment,
 } from '../src/trips/tripApi';
 import type {Trip} from '../src/trips/tripApi';
@@ -28,12 +29,14 @@ jest.mock('../src/trips/tripApi', () => ({
   changeSlot: jest.fn(),
   listBathrooms: jest.fn(),
   listSlots: jest.fn(),
+  listTripBookings: jest.fn(),
   nextShittapointment: jest.fn(),
   errorMessage: (error: Error) => error.message,
 }));
 
 beforeEach(() => {
   jest.mocked(nextShittapointment).mockResolvedValue(null);
+  jest.mocked(listTripBookings).mockResolvedValue([]);
 });
 
 it('shows the next personal booking across bathrooms and opens its day and slot', async () => {

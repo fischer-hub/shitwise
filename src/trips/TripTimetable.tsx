@@ -11,6 +11,7 @@ import {
 } from './tripApi';
 import {shiftDay, skippedSlots, slotTime, tripClock} from './tripTime';
 import BathroomReviews from './BathroomReviews';
+import TripRecap from './TripRecap';
 import type {VisitRatingBooking} from './ratingApi';
 import {errorMessage} from './serviceError';
 
@@ -122,6 +123,7 @@ export default function TripTimetable({
   const detail = useRef<HTMLDivElement>(null);
   const focusDetail = useRef(false);
   const bookingAlert = useRef<HTMLParagraphElement>(null);
+  const tripEnded = clock.day > trip.ends_on;
 
   useEffect(() => {
     const timer = setInterval(
@@ -133,27 +135,57 @@ export default function TripTimetable({
 
   useEffect(() => {
     const request = new AbortController();
-    async function refresh() {
-      setReadError('');
+    let refreshing = false;
+    let roomsLoaded = false;
+    async function refresh(initial = false) {
+      if (refreshing) {
+        return;
+      }
+      refreshing = true;
+      if (initial) {
+        setReadError('');
+      }
       try {
         const [rooms, bookings] = await Promise.all([
-          listBathrooms(trip.id, request.signal),
+          roomsLoaded ? undefined : listBathrooms(trip.id, request.signal),
           listSlots(trip.id, day, request.signal),
         ]);
         if (!request.signal.aborted) {
-          setBathrooms(rooms);
-          setBathroomId(current => current || rooms[0]?.id || '');
+          if (rooms) {
+            roomsLoaded = true;
+            setBathrooms(rooms);
+            setBathroomId(current => current || rooms[0]?.id || '');
+          }
+          setReadError('');
           setLoaded({day, version, bookings});
         }
       } catch (failure) {
-        if (!request.signal.aborted) {
+        if (initial && !request.signal.aborted) {
           setReadError(errorMessage(failure));
         }
+      } finally {
+        refreshing = false;
       }
     }
-    refresh();
-    return () => request.abort();
-  }, [trip.id, day, version]);
+    refresh(true);
+    if (tripEnded || ratingsOnly || typeof document === 'undefined') {
+      return () => request.abort();
+    }
+    function syncVisible() {
+      if (document.visibilityState === 'visible') {
+        void refresh();
+      }
+    }
+    const timer = window.setInterval(syncVisible, 10_000);
+    document.addEventListener('visibilitychange', syncVisible);
+    window.addEventListener('focus', syncVisible);
+    return () => {
+      request.abort();
+      window.clearInterval(timer);
+      document.removeEventListener('visibilitychange', syncVisible);
+      window.removeEventListener('focus', syncVisible);
+    };
+  }, [trip.id, day, version, tripEnded, ratingsOnly]);
 
   const ready = loaded?.day === day && loaded.version === version;
   const room = bathrooms.find(item => item.id === bathroomId);
@@ -168,7 +200,6 @@ export default function TripTimetable({
     booking =>
       day < clock.day || (day === clock.day && booking.slot < clock.slot),
   );
-  const tripEnded = clock.day > trip.ends_on;
   const unbookable = useMemo(
     () => skippedSlots(day, trip.time_zone),
     [day, trip.time_zone],
@@ -459,6 +490,7 @@ export default function TripTimetable({
           <TripInvite tripId={trip.id} />
         ) : null}
       </div>
+      {tripEnded ? <TripRecap tripId={trip.id} /> : null}
       {!tripEnded ? (
         <section
           className="trip-next-own"

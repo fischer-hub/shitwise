@@ -686,3 +686,61 @@ body {
   margin-inline: 0;
   max-width: none;
 }
+
+.trip-recap {
+  margin-bottom: 12px;
+  padding: 12px;
+  border: 1px solid #e2d8e7;
+  border-radius: 10px;
+  background: #fff;
+}
+.trip-recap h3,
+.trip-recap h4 {
+  margin: 0;
+  font-size: 1rem;
+}
+.trip-recap-stats {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr));
+  gap: 8px;
+  margin: 10px 0 14px;
+}
+.trip-recap-stats > div {
+  padding: 8px;
+  border-radius: 8px;
+  background: #f0e7f4;
+}
+.trip-recap-stats dt {
+  font-weight: 650;
+}
+.trip-recap-stats dd {
+  margin: 2px 0 0;
+}
+.trip-recap-stats strong {
+  color: var(--booking-plum);
+}
+.trip-recap-chart {
+  display: grid;
+  gap: 4px;
+  margin: 6px 0 0;
+  padding: 0;
+  list-style: none;
+  font-variant-numeric: tabular-nums;
+}
+.trip-recap-chart li {
+  display: grid;
+  grid-template-columns: 3.25rem minmax(0, 1fr) 4.5rem;
+  gap: 8px;
+  align-items: center;
+}
+.trip-recap-track {
+  overflow: hidden;
+  border-radius: 4px;
+  background: #f0e7f4;
+}
+.trip-recap-track > span {
+  display: block;
+  height: 8px;
+  border-radius: inherit;
+  background: var(--booking-plum);
+}

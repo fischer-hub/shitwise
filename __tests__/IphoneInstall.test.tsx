@@ -48,7 +48,11 @@ it('keeps the invite fragment when an iPhone guest continues to the app', () => 
       './icon-192.png',
     );
     const button = view.root.findByType('button');
-    expect(button.children).toContain('Continue to invite');
+    expect(button.children).toContain('Join trip');
+    const nodes = view.root.findAll(node => typeof node.type === 'string');
+    expect(nodes.indexOf(button)).toBeLessThan(
+      nodes.indexOf(view.root.findByType('ol')),
+    );
     const steps = view.root.findAllByType('li');
     expect(steps).toHaveLength(3);
     expect(steps[0].findAllByType('strong')[0].children).toEqual([

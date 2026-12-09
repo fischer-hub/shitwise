@@ -32,11 +32,24 @@ export default function IphoneInstall({children}: {children: ReactNode}) {
     'invite',
   );
 
+  function continueInBrowser() {
+    sessionStorageAvailable()?.setItem(dismissedKey, 'true');
+    setShowGuide(false);
+  }
+
   return (
     <main className="trip-app install-guide">
       <header className="trip-app-header">
         <TripBrand />
       </header>
+      {joining ? (
+        <button
+          className="trip-primary install-invite"
+          type="button"
+          onClick={continueInBrowser}>
+          Join trip
+        </button>
+      ) : null}
       <h2>Add Shitwise to your iPhone</h2>
       <ol className="install-steps">
         <li>
@@ -121,15 +134,14 @@ export default function IphoneInstall({children}: {children: ReactNode}) {
           </p>
         </li>
       </ol>
-      <button
-        className="trip-primary"
-        type="button"
-        onClick={() => {
-          sessionStorageAvailable()?.setItem(dismissedKey, 'true');
-          setShowGuide(false);
-        }}>
-        {joining ? 'Continue to invite' : 'Continue in browser'}
-      </button>
+      {!joining ? (
+        <button
+          className="trip-primary"
+          type="button"
+          onClick={continueInBrowser}>
+          Continue in browser
+        </button>
+      ) : null}
     </main>
   );
 }
