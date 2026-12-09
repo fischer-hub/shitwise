@@ -121,6 +121,7 @@ export default function TripTimetable({
   const [nextError, setNextError] = useState('');
   const detail = useRef<HTMLDivElement>(null);
   const focusDetail = useRef(false);
+  const bookingAlert = useRef<HTMLParagraphElement>(null);
 
   useEffect(() => {
     const timer = setInterval(
@@ -172,7 +173,8 @@ export default function TripTimetable({
     () => skippedSlots(day, trip.time_zone),
     [day, trip.time_zone],
   );
-  const firstVisibleHour = day === clock.day ? Math.floor(clock.slot / 4) : 0;
+  const firstVisibleHour =
+    day === clock.day ? Math.floor(firstFutureSlot / 4) : 0;
   const visibleHours = showFullDay ? hours : hours.slice(firstVisibleHour);
   const upcoming = roomBookings.filter(item => item.slot >= firstFutureSlot);
   const nextBooking = upcoming[0];
@@ -208,6 +210,12 @@ export default function TripTimetable({
       detail.current?.focus();
     }
   }, [ready, day, bathroomId, requestedSlot]);
+
+  useEffect(() => {
+    if (bookingError) {
+      bookingAlert.current?.focus();
+    }
+  }, [bookingError]);
 
   function nextFreeTime(roomId: string) {
     const taken = new Set(
@@ -315,6 +323,9 @@ export default function TripTimetable({
               const booking = booked.get(slot);
               const mine = booking?.user_id === userId;
               const past = slot < firstFutureSlot;
+              if (!showFullDay && day === clock.day && past) {
+                return null;
+              }
               const skipped = unbookable.has(slot);
               const status = mine
                 ? 'Yours'
@@ -331,6 +342,7 @@ export default function TripTimetable({
                       ? 'trip-booked'
                       : undefined
                   }
+                  style={{gridColumn: quarter + 1}}
                   disabled={
                     saving || past || skipped || Boolean(booking && !mine)
                   }
@@ -454,21 +466,27 @@ export default function TripTimetable({
           <div>
             <h3 id="trip-next-own-title">Your next shittapointment</h3>
             <p role="status">
-              {nextError
-                ? 'Couldn’t load your next shittapointment.'
-                : nextOwn
-                ? [
-                    dayLabel.format(
-                      new Date(`${nextOwn.booking_date}T00:00:00Z`),
-                    ),
-                    slotTime(nextOwn.slot),
-                    nextBathroom?.name,
-                  ]
-                    .filter(Boolean)
-                    .join(' · ')
-                : nextOwn === null
-                ? 'No upcoming shittapointments.'
-                : 'Loading your booking…'}
+              {nextError ? (
+                'Couldn’t load your next shittapointment.'
+              ) : nextOwn ? (
+                <>
+                  <time
+                    className="trip-next-own-time"
+                    dateTime={`${nextOwn.booking_date}T${slotTime(
+                      nextOwn.slot,
+                    )}`}>
+                    {slotTime(nextOwn.slot)}
+                  </time>{' '}
+                  {dayLabel.format(
+                    new Date(`${nextOwn.booking_date}T00:00:00Z`),
+                  )}
+                  {nextBathroom ? ` · ${nextBathroom.name}` : null}
+                </>
+              ) : nextOwn === null ? (
+                'No upcoming shittapointments.'
+              ) : (
+                'Loading your booking…'
+              )}
             </p>
           </div>
           {nextOwn && nextBathroom ? (
@@ -487,7 +505,7 @@ export default function TripTimetable({
       {controls}
       {notice ? <p role="status">{notice}</p> : null}
       {bookingError ? (
-        <p role="alert" className="trip-error">
+        <p role="alert" className="trip-error" tabIndex={-1} ref={bookingAlert}>
           {bookingError}
         </p>
       ) : null}
@@ -509,16 +527,15 @@ export default function TripTimetable({
                 } · ${slotTime(nextBooking.slot)}`
               : 'No upcoming shittapointments for this day.'}
           </p>
-          {firstVisibleHour > 0 ? (
-            <button
-              type="button"
-              className="trip-day-view"
-              aria-expanded={showFullDay}
-              aria-controls="trip-time-slots"
-              onClick={() => setShowFullDay(value => !value)}>
-              {showFullDay ? 'Show from now' : 'Show full day'}
-            </button>
-          ) : null}
+          <button
+            type="button"
+            className="trip-day-view"
+            aria-expanded={showFullDay}
+            aria-controls="trip-time-slots"
+            disabled={day !== clock.day}
+            onClick={() => setShowFullDay(value => !value)}>
+            {showFullDay ? 'Show from now' : 'Show full day'}
+          </button>
         </div>
       ) : null}
       {tripEnded ? reviews : null}

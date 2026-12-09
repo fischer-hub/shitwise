@@ -73,8 +73,11 @@ it('shows the next personal booking across bathrooms and opens its day and slot'
       view = renderer.create(<TripTimetable trip={trip} userId="guest" />);
     });
     const card = view!.root.findByProps({className: 'trip-next-own'});
-    expect(card.findByProps({role: 'status'}).children[0]).toContain(
-      '08:00 · Downstairs',
+    const time = card.findByType('time');
+    expect(time.children).toContain('08:00');
+    expect(time.props.dateTime).toBe('2026-12-10T08:00');
+    expect(card.findByProps({role: 'status'}).children).toContain(
+      ' · Downstairs',
     );
     await act(async () => card.findByType('button').props.onClick());
     expect(listSlots).toHaveBeenLastCalledWith(
@@ -376,13 +379,13 @@ it('starts at the current hour, shows each bathroom’s next free slot, and keep
     ]);
     const upNext = view.root.findByProps({className: 'trip-next-guest'});
     expect(upNext.findByType('p').children).toContain('You · 08:30');
-    expect(slots()[0].props.dateTime).toBe('08:00');
+    expect(slots()[0].props.dateTime).toBe('08:30');
     const dayToggle = upNext.findByType('button');
     expect(dayToggle.children).toContain('Show full day');
     act(() => dayToggle.props.onClick());
     expect(slots()[0].props.dateTime).toBe('00:00');
     act(() => textButton('Show from now').props.onClick());
-    expect(slots()[0].props.dateTime).toBe('08:00');
+    expect(slots()[0].props.dateTime).toBe('08:30');
     const nodes = view.root.findAll(node => typeof node.type === 'string');
     expect(
       nodes.indexOf(

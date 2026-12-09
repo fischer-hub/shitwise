@@ -41,9 +41,7 @@ it('declines the prompt once and keeps the later ratings option clear', async ()
   await act(async () => button.props.onClick());
   expect(declineVisitRatingPrompt).toHaveBeenCalledWith(booking);
   expect(nextVisitRatingPrompt).toHaveBeenCalledTimes(1);
-  expect(view.root.findByProps({role: 'status'}).children).toContain(
-    'You can still rate this shittapointment under Ratings.',
-  );
+  expect(view.toJSON()).toBeNull();
   act(() => view.unmount());
 });
 

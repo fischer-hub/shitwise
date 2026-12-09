@@ -64,7 +64,6 @@ export default function StartupRatingPrompt({
     try {
       await declineVisitRatingPrompt(booking);
       setPrompt(null);
-      setNotice('You can still rate this shittapointment under Ratings.');
     } catch (failure) {
       setError(errorMessage(failure));
     } finally {

@@ -1,5 +1,7 @@
 :root {
   --app-header-color: #f4edf7;
+  --booking-plum: #694581;
+  --booking-lavender: #e8daf0;
   color: #242025;
   background: var(--app-header-color);
   font: 16px/1.45 system-ui, sans-serif;
@@ -462,7 +464,7 @@ body {
   color: #77707a;
 }
 .review-star-filled {
-  color: #694581;
+  color: #946200;
 }
 .review-stars input:focus-visible + span {
   outline: 2px solid #694581;
@@ -573,6 +575,13 @@ body {
   margin: 4px 0 0;
   font-variant-numeric: tabular-nums;
 }
+.trip-next-own-time {
+  display: block;
+  color: var(--booking-plum);
+  font-size: 1.75rem;
+  font-weight: 750;
+  line-height: 1.15;
+}
 .trip-next-own button {
   border-radius: 8px;
   color: #594066;
@@ -647,7 +656,9 @@ body {
 }
 
 .trip-hour .trip-mine {
-  border-color: #694581;
+  border-color: var(--booking-plum);
+  background: var(--booking-lavender);
+  color: var(--booking-plum);
 }
 
 .trip-past-timetable summary {
