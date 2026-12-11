@@ -1,4 +1,4 @@
-import React, {ReactNode, useState} from 'react';
+import React, {ReactNode, useEffect, useState} from 'react';
 import TripBrand from './TripBrand';
 
 const dismissedKey = 'shitwise.installGuideDismissed.ios26';
@@ -21,16 +21,35 @@ function showInstallGuide() {
   );
 }
 
+function hasInvitation() {
+  return (
+    new URLSearchParams(window.location.hash.slice(1)).has('invite') ||
+    new URLSearchParams(window.location.search).has('invite')
+  );
+}
+
 export default function IphoneInstall({children}: {children: ReactNode}) {
   const [showGuide, setShowGuide] = useState(showInstallGuide);
+  const [joining, setJoining] = useState(hasInvitation);
+
+  useEffect(() => {
+    if (!showGuide) {
+      return;
+    }
+    function updateInvitation() {
+      setJoining(hasInvitation());
+    }
+    window.addEventListener?.('hashchange', updateInvitation);
+    window.addEventListener?.('popstate', updateInvitation);
+    return () => {
+      window.removeEventListener?.('hashchange', updateInvitation);
+      window.removeEventListener?.('popstate', updateInvitation);
+    };
+  }, [showGuide]);
 
   if (!showGuide) {
     return <>{children}</>;
   }
-
-  const joining = new URLSearchParams(window.location.hash.slice(1)).has(
-    'invite',
-  );
 
   function continueInBrowser() {
     sessionStorageAvailable()?.setItem(dismissedKey, 'true');
