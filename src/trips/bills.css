@@ -1,0 +1,110 @@
+.bills {
+  display: grid;
+  gap: 16px;
+}
+.bills h3 {
+  margin: 0;
+  font-size: 1.1rem;
+}
+.bills h4 {
+  margin: 14px 0 6px;
+  font-size: 1rem;
+}
+.bills-card {
+  padding: clamp(14px, 4vw, 20px);
+  border-radius: 12px;
+  background: #fff;
+}
+.bills-form {
+  max-width: none;
+  width: 100%;
+}
+.bills ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.bills-balances li,
+.bills-transfers li,
+.bills-history > li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 0;
+  border-bottom: 1px solid #ece4ef;
+}
+.bills-balances li:last-child,
+.bills-transfers li:last-child,
+.bills-history > li:last-child {
+  border-bottom: 0;
+}
+.bills-history details ul {
+  padding-left: 1rem;
+  list-style: disc;
+}
+.bills-plus {
+  color: #1d6b3a;
+  font-weight: 600;
+}
+.bills-minus {
+  color: #9c2525;
+  font-weight: 600;
+}
+.bills-row {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr));
+  gap: 12px;
+}
+.bills-row label,
+.trip-form .bills-row label {
+  display: grid;
+  gap: 4px;
+}
+.bills-split-types {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 6px;
+}
+.bills-hint {
+  color: #5f5763;
+  font-size: 0.9rem;
+}
+.bills-participants li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto 5.5rem;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 0;
+}
+.bills-person {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.trip-app .bills-person input {
+  min-height: 0;
+  width: 20px;
+  height: 20px;
+}
+.bills-value {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.trip-app .bills-value input {
+  width: 5.5rem;
+}
+.bills-share {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+@media (max-width: 26rem) {
+  .bills-participants li {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  .bills-share {
+    grid-column: 2;
+  }
+}

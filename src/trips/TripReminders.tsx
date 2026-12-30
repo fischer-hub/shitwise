@@ -1,6 +1,6 @@
 import React, {FormEvent, RefObject, useEffect, useRef, useState} from 'react';
 import {createPortal} from 'react-dom';
-import {getSupabaseClient} from '../components/supabaseConfig';
+import {getPushPreferences, savePushSubscription} from './tripApi';
 import {errorMessage} from './serviceError';
 
 const publicKey = process.env.VITE_WEB_PUSH_PUBLIC_KEY;
@@ -99,12 +99,7 @@ function ReminderSettings({
           setSubscription(existing);
         }
         if (existing && active) {
-          const {data, error: failure} = await getSupabaseClient()
-            .rpc('get_push_preferences', {p_endpoint: existing.endpoint})
-            .maybeSingle<Preferences>();
-          if (failure) {
-            throw failure;
-          }
+          const data = await getPushPreferences(existing.endpoint);
           if (active && data) {
             setConfigured(true);
             setPreferences(data);
@@ -149,19 +144,13 @@ function ReminderSettings({
       }
       if (device) {
         const {keys} = device.toJSON();
-        const {error: failure} = await getSupabaseClient().rpc(
-          'save_push_subscription',
-          {
-            p_endpoint: device.endpoint,
-            p_p256dh: keys?.p256dh,
-            p_auth_key: keys?.auth,
-            p_booking_reminders: preferences.booking_reminders,
-            p_evening_reminders: preferences.evening_reminders,
-          },
-        );
-        if (failure) {
-          throw failure;
-        }
+        await savePushSubscription({
+          endpoint: device.endpoint,
+          p256dh: keys?.p256dh,
+          auth_key: keys?.auth,
+          booking_reminders: preferences.booking_reminders,
+          evening_reminders: preferences.evening_reminders,
+        });
       }
       setConfigured(true);
       setStatus(

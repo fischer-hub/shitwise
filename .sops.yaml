@@ -1,0 +1,6 @@
+# Encrypt server secrets (secrets/*.env) with age. Replace the key below with
+# the output of `age-keygen -y ~/.config/sops/age/keys.txt` for each admin.
+creation_rules:
+  - path_regex: secrets/.*\.env$
+    age: >-
+      age1replacewithyourpublickeyxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx

@@ -4,6 +4,7 @@ import renderer, {act} from 'react-test-renderer';
 
 const mockRpc = jest.fn();
 jest.mock('../src/components/supabaseConfig', () => ({
+  isSupabaseConfigured: () => true,
   getSupabaseClient: () => ({rpc: mockRpc}),
 }));
 

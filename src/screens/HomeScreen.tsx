@@ -1,5 +1,5 @@
 import React, {useCallback, useEffect, useRef, useState} from 'react';
-import {StyleSheet, View} from 'react-native';
+import {Pressable, StyleSheet, Text, View} from 'react-native';
 import AddShitBtnComponent from '../components/AddShitBtnComponent';
 import NextShitterComponent from '../components/NextShitterComponent';
 import ShitListComponent from '../components/ShitListComponent';
@@ -73,6 +73,19 @@ const HomeScreen = ({navigation}: {navigation: BookingNavigation}) => {
         />
       </View>
       <AddShitBtnComponent name={myName} onSave={addBooking} />
+      <View style={styles.billsBtnView}>
+        <Pressable
+          accessibilityRole="button"
+          style={styles.billsBtn}
+          onPress={() =>
+            navigation.navigate('BillsScreen', {
+              myName,
+              knownNames: [...new Set(bookings.map(entry => entry.name))],
+            })
+          }>
+          <Text style={styles.billsBtnText}>Bills</Text>
+        </Pressable>
+      </View>
     </View>
   );
 };
@@ -86,6 +99,22 @@ const styles = StyleSheet.create({
   },
   shitListDisplay: {
     flex: 65,
+  },
+  billsBtnView: {
+    position: 'absolute',
+    bottom: 60,
+    left: 45,
+  },
+  billsBtn: {
+    backgroundColor: '#845ec2',
+    borderRadius: 50,
+    paddingVertical: 10,
+    paddingHorizontal: 20,
+  },
+  billsBtnText: {
+    color: '#fef7ff',
+    fontSize: 18,
+    fontWeight: 'bold',
   },
 });
 

@@ -10,7 +10,9 @@
     "test": "jest",
     "web": "vite",
     "build:web": "vite build",
-    "preview:web": "vite preview"
+    "preview:web": "vite preview",
+    "server": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON server/index.ts",
+    "test:server": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test server/*.test.ts"
   },
   "dependencies": {
     "@react-native-community/masked-view": "^0.1.11",
@@ -27,6 +29,7 @@
     "react-native-safe-area-context": "^4.8.2",
     "react-native-screens": "^3.29.0",
     "react-native-screens-swiper": "^1.2.6",
+    "react-native-sqlite-storage": "^6.0.1",
     "react-native-url-polyfill": "^2.0.0",
     "react-native-vector-icons": "^10.0.0",
     "react-native-web": "^0.19.13"
@@ -40,6 +43,7 @@
     "@tsconfig/react-native": "^3.0.0",
     "@types/react": "^18.0.24",
     "@types/react-dom": "^18.3.5",
+    "@types/react-native-sqlite-storage": "^6.0.5",
     "@types/react-native-vector-icons": "^6.4.15",
     "@types/react-test-renderer": "^18.0.0",
     "@vitejs/plugin-react": "^4.7.0",
@@ -55,6 +59,6 @@
     "vite-plugin-pwa": "^0.19.8"
   },
   "engines": {
-    "node": ">=16"
+    "node": ">=22.18"
   }
 }

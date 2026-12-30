@@ -9,6 +9,7 @@ import {getSupabaseClient} from '../src/components/supabaseConfig';
 
 jest.mock('react-native-date-picker', () => 'DatePicker');
 jest.mock('../src/components/supabaseConfig', () => ({
+  isSupabaseConfigured: () => true,
   getSupabaseClient: jest.fn(),
 }));
 

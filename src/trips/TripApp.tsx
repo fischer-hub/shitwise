@@ -10,6 +10,7 @@ import {
   Trip,
 } from './tripApi';
 import TripTimetable from './TripTimetable';
+import TripBills from './TripBills';
 import StartupRatingPrompt from './StartupRatingPrompt';
 import type {VisitRatingBooking} from './ratingApi';
 import {tripClock} from './tripTime';
@@ -64,11 +65,12 @@ function tripAddress(id: string | null) {
   return url;
 }
 
-type AppView = 'trip' | 'trips' | 'ratings';
+type AppView = 'trip' | 'trips' | 'ratings' | 'bills';
 
 const topViews = [
   {id: 'trips', label: 'Trips'},
   {id: 'ratings', label: 'Ratings'},
+  {id: 'bills', label: 'Bills'},
 ] as const;
 
 function viewAddress(view: AppView, tripId: string | null) {
@@ -84,7 +86,7 @@ function viewFromUrl(): AppView {
   if (view === 'trips' || view === 'upcoming' || view === 'past') {
     return 'trips';
   }
-  return view === 'ratings' ? view : 'trip';
+  return view === 'ratings' || view === 'bills' ? view : 'trip';
 }
 
 function followLink(
@@ -529,9 +531,13 @@ export default function TripApp() {
     invite === null &&
     (view === 'trips' || (view === 'trip' && showingSavedTrips));
   const ratingsVisible = !creating && invite === null && view === 'ratings';
+  const billsVisible = !creating && invite === null && view === 'bills';
   const showSetup =
     creating ||
-    (!directoryVisible && !ratingsVisible && (!trip || !canOpenTrip));
+    (!directoryVisible &&
+      !ratingsVisible &&
+      !billsVisible &&
+      (!trip || !canOpenTrip));
   const requestedTrip = new URLSearchParams(window.location.search);
 
   useEffect(() => {
@@ -567,6 +573,8 @@ export default function TripApp() {
           ? '#trip-directory-title'
           : ratingsVisible
           ? '#trip-ratings-title'
+          : billsVisible
+          ? '#trip-bills-title'
           : showSetup
           ? '#trip-setup-title'
           : '#trip-screen-title',
@@ -580,6 +588,7 @@ export default function TripApp() {
     view,
     directoryVisible,
     ratingsVisible,
+    billsVisible,
     trip?.id,
     canOpenTrip,
     creating,
@@ -953,9 +962,56 @@ export default function TripApp() {
               ) : null}
             </section>
           ) : null}
+          {billsVisible && !loading ? (
+            <section aria-labelledby="trip-bills-title">
+              <div className="trip-directory-heading">
+                <h2 id="trip-bills-title" tabIndex={-1}>
+                  Bills
+                </h2>
+                {canOpenTrip && trip ? (
+                  <a
+                    className="trip-header-link"
+                    href={tripAddress(trip.id).href}
+                    onClick={event =>
+                      followLink(event, () => chooseTrip(trip.id))
+                    }>
+                    Back to timetable
+                  </a>
+                ) : null}
+              </div>
+              {canOpenTrip && trip ? (
+                <>
+                  <label className="trip-ratings-picker">
+                    Trip
+                    <select
+                      value={trip.id}
+                      onChange={event => {
+                        const id = event.currentTarget.value;
+                        setHistory(previous => ({...previous, selectedId: id}));
+                        window.history.replaceState(
+                          null,
+                          '',
+                          viewAddress('bills', id),
+                        );
+                      }}>
+                      {history.trips.map(item => (
+                        <option key={item.id} value={item.id}>
+                          {item.name}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                  <TripBills key={trip.id} trip={trip} userId={userId} />
+                </>
+              ) : !startupError ? (
+                <p>Join or create a trip to split bills with your group.</p>
+              ) : null}
+            </section>
+          ) : null}
           {canOpenTrip &&
           invite === null &&
           !creating &&
+          !billsVisible &&
           !ratingsVisible &&
           !directoryVisible &&
           trip ? (
