@@ -188,6 +188,15 @@ export function createApi(db: Database, config: Config) {
       );
     }
     if (!sameSecret(body.creationPassword, config.tripCreationPassword)) {
+      // Lengths only, never the values: tells a stale server or an
+      // autofilled field apart from a typo without leaking the secret.
+      console.warn(
+        `Trip creation refused: wrong password (received ${
+          typeof body.creationPassword === 'string'
+            ? body.creationPassword.length
+            : 0
+        } characters, expected ${config.tripCreationPassword.length}).`,
+      );
       throw forbidden('The trip creation password is incorrect.');
     }
     const name = text(body.name);

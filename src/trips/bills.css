@@ -13,7 +13,7 @@
 .bills-card {
   padding: clamp(14px, 4vw, 20px);
   border-radius: 12px;
-  background: #fff;
+  background: var(--sw-ffffff);
 }
 .bills-form {
   max-width: none;
@@ -33,7 +33,7 @@
   justify-content: space-between;
   gap: 8px;
   padding: 8px 0;
-  border-bottom: 1px solid #ece4ef;
+  border-bottom: 1px solid var(--sw-ece4ef);
 }
 .bills-balances li:last-child,
 .bills-transfers li:last-child,
@@ -45,11 +45,11 @@
   list-style: disc;
 }
 .bills-plus {
-  color: #1d6b3a;
+  color: var(--sw-1d6b3a);
   font-weight: 600;
 }
 .bills-minus {
-  color: #9c2525;
+  color: var(--sw-9c2525);
   font-weight: 600;
 }
 .bills-row {
@@ -68,7 +68,7 @@
   gap: 6px;
 }
 .bills-hint {
-  color: #5f5763;
+  color: var(--sw-5f5763);
   font-size: 0.9rem;
 }
 .bills-participants li {

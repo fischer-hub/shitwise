@@ -11,6 +11,7 @@ import {
 } from './tripApi';
 import TripTimetable from './TripTimetable';
 import TripBills from './TripBills';
+import ThemeToggle from './ThemeToggle';
 import StartupRatingPrompt from './StartupRatingPrompt';
 import type {VisitRatingBooking} from './ratingApi';
 import {tripClock} from './tripTime';
@@ -763,20 +764,25 @@ export default function TripApp() {
           ) : (
             <TripBrand />
           )}
-          {invite === null ? (
-            <nav className="trip-top-nav" aria-label="Trip navigation">
-              {topViews.map(item => (
-                <a
-                  key={item.id}
-                  className="trip-header-link"
-                  aria-current={view === item.id ? 'page' : undefined}
-                  href={viewAddress(item.id, trip?.id ?? null).href}
-                  onClick={event => followLink(event, () => openView(item.id))}>
-                  {item.label}
-                </a>
-              ))}
-            </nav>
-          ) : null}
+          <div className="trip-header-actions">
+            {invite === null ? (
+              <nav className="trip-top-nav" aria-label="Trip navigation">
+                {topViews.map(item => (
+                  <a
+                    key={item.id}
+                    className="trip-header-link"
+                    aria-current={view === item.id ? 'page' : undefined}
+                    href={viewAddress(item.id, trip?.id ?? null).href}
+                    onClick={event =>
+                      followLink(event, () => openView(item.id))
+                    }>
+                    {item.label}
+                  </a>
+                ))}
+              </nav>
+            ) : null}
+            <ThemeToggle />
+          </div>
         </div>
       </header>
       <main

@@ -92,7 +92,7 @@ To learn more about React Native, take a look at the following resources:
 
 # Progressive Web App (PWA)
 
-Shitwise is also available as a Progressive Web App. It can be built and served as a PWA that can be installed from the browser to the home screen of your device.
+Shitwise is also available as a Progressive Web App. It can be built and served as a PWA that can be installed from the browser to the home screen of your device. It follows the system light/dark setting.
 
 ## Development
 
@@ -219,7 +219,11 @@ Both backends implement the same features (trips, invites, timetable, ratings, r
 cp .env.example .env            # set VITE_BACKEND=sqlite
 npm ci --legacy-peer-deps
 
-# development: API on :8787, Vite on :5173 proxies /api to it
+# development: `nix run .` starts the server (:8787) and Vite (:5173, proxies /api)
+# and prints a trip creation password unless SHITWISE_TRIP_CREATION_PASSWORD is set.
+nix run .
+
+# or without Nix, in two terminals
 SHITWISE_TRIP_CREATION_PASSWORD='a-long-private-passphrase' npm run server
 npm run web
 
@@ -239,9 +243,57 @@ The server creates and manages the database itself (`SHITWISE_DB`, default `data
 | `SHITWISE_CORS_ORIGIN` | only if the web app is served from a different origin (then also set `VITE_API_URL`) |
 | `WEB_PUSH_PUBLIC_KEY`, `WEB_PUSH_PRIVATE_KEY`, `WEB_PUSH_CONTACT` | enable reminders; the server sends them every minute, no cron needed. The public key also goes into `VITE_WEB_PUSH_PUBLIC_KEY` |
 
+`npm run server` also reads `.env`, so server settings can live there.
+
 Guests get an anonymous session token from the server (stored in the browser), just like Supabase anonymous sign-ins. Serve the app over HTTPS (e.g. behind Caddy or nginx) for installability and push.
 
 Tests: `npm run test:server` (API rules, bills, reminders) and `npm test` (app).
+
+## Deploying
+
+### NixOS
+
+The flake exports `nixosModules.default` (`services.shitwise`) and `packages.<system>.shitwise` (the PWA built for the SQLite backend plus the server):
+
+```nix
+# flake.nix of your system
+inputs.shitwise.url = "github:fischer-hub/shitwise/split-bills";
+
+nixosConfigurations.myhost = nixpkgs.lib.nixosSystem {
+  modules = [
+    inputs.shitwise.nixosModules.default
+    ({ config, ... }: {
+      services.shitwise = {
+        enable = true;                       # listens on 127.0.0.1:8787
+        environmentFile = config.sops.secrets."shitwise.env".path;
+        # optional reminders (private key goes into the environment file):
+        # webPush.publicKey = "B...";
+        # webPush.contact = "mailto:admin@example.com";
+      };
+
+      # secrets/shitwise.env (sops-encrypted):
+      #   SHITWISE_TRIP_CREATION_PASSWORD=a-long-private-passphrase
+      #   WEB_PUSH_PRIVATE_KEY=...
+      sops.secrets."shitwise.env" = {
+        sopsFile = ./secrets/shitwise.env;
+        format = "dotenv";
+      };
+
+      services.caddy = {
+        enable = true;
+        virtualHosts."shitwise.example.com".extraConfig = "reverse_proxy 127.0.0.1:8787";
+      };
+      networking.firewall.allowedTCPPorts = [ 80 443 ];
+    })
+  ];
+};
+```
+
+The service runs as a hardened `DynamicUser` and keeps its database in `/var/lib/shitwise/shitwise.db` (back it up with `sqlite3 /var/lib/shitwise/shitwise.db ".backup /root/shitwise.db"`). Other options: `host`, `port`, `openFirewall`, `corsOrigin`, `extraEnvironment`. Build the package alone with `nix build .#shitwise`.
+
+### Other Linux distributions
+
+[`deploy/shitwise.service`](deploy/shitwise.service) is a hardened systemd unit for a checkout in `/opt/shitwise`; the install steps and the `/etc/shitwise/shitwise.env` format are at the top of the file. It needs Node ≥ 22.18 at `/usr/bin/node`.
 
 ## Running with Supabase
 

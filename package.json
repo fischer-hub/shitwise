@@ -11,7 +11,7 @@
     "web": "vite",
     "build:web": "vite build",
     "preview:web": "vite preview",
-    "server": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON server/index.ts",
+    "server": "node --env-file-if-exists=.env --disable-warning=MODULE_TYPELESS_PACKAGE_JSON server/index.ts",
     "test:server": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test server/*.test.ts"
   },
   "dependencies": {

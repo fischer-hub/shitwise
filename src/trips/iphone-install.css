@@ -12,7 +12,7 @@
 }
 .install-steps li::marker {
   font-weight: 700;
-  color: #694581;
+  color: var(--sw-694581);
 }
 .install-steps li p {
   margin: 6px 0 0;
@@ -22,10 +22,10 @@
   gap: 5px;
   margin-top: 6px;
   padding: 7px 10px;
-  border: 1px solid #e8e0ec;
+  border: 1px solid var(--sw-e8e0ec);
   border-radius: 8px;
-  background: #f3eff5;
-  color: #242025;
+  background: var(--sw-f3eff5);
+  color: var(--sw-242025);
   font-size: 0.875rem;
 }
 .install-compact-menu {
@@ -51,7 +51,7 @@
   text-align: center;
   padding: 4px 8px;
   border-radius: 999px;
-  background: #fff;
+  background: var(--sw-ffffff);
 }
 .install-more {
   border-radius: 999px;
@@ -70,7 +70,7 @@
   align-items: center;
 }
 .install-toolbar-mark {
-  color: #6a626d;
+  color: var(--sw-6a626d);
   font-size: 1.3rem;
 }
 .install-callout {
@@ -79,7 +79,7 @@
   gap: 5px;
 }
 .install-arrow {
-  color: #8c4b03;
+  color: var(--sw-8c4b03);
   font-weight: 700;
   font-size: 1.15rem;
 }
@@ -88,11 +88,11 @@
   align-items: center;
   justify-content: space-between;
   gap: 4px;
-  border: 2px solid #d69a16;
+  border: 2px solid var(--sw-d69a16);
   border-radius: 6px;
   padding: 3px 7px;
-  color: #273f83;
-  background: #fff;
+  color: var(--sw-273f83);
+  background: var(--sw-ffffff);
   font-weight: 650;
 }
 .install-share-icon {
@@ -111,7 +111,7 @@
   width: 1.5px;
   height: 15px;
   background: currentColor;
-  box-shadow: -2px 0 #fff, 2px 0 #fff;
+  box-shadow: -2px 0 var(--sw-ffffff), 2px 0 var(--sw-ffffff);
   transform: translateX(-50%);
 }
 .install-share-icon::after {
@@ -130,7 +130,7 @@
   width: 28px;
   height: 3px;
   border-radius: 3px;
-  background: #ac9eb3;
+  background: var(--sw-ac9eb3);
 }
 .install-sheet-row .install-target {
   flex: 1;
@@ -147,7 +147,7 @@
   width: 25px;
   height: 15px;
   border-radius: 12px;
-  background: #38764a;
+  background: var(--sw-38764a);
 }
 .install-toggle::after {
   content: '';
@@ -156,7 +156,7 @@
   width: 11px;
   height: 11px;
   border-radius: 50%;
-  background: #fff;
+  background: var(--sw-ffffff);
 }
 
 .install-invite {

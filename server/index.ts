@@ -181,7 +181,11 @@ server.listen(port, host, () => {
       env.SHITWISE_DB ?? 'data/shitwise.db'
     })`,
   );
-  if (!env.SHITWISE_TRIP_CREATION_PASSWORD) {
+  if (env.SHITWISE_TRIP_CREATION_PASSWORD) {
+    console.log(
+      `Trip creation password loaded (${env.SHITWISE_TRIP_CREATION_PASSWORD.length} characters).`,
+    );
+  } else {
     console.warn(
       'SHITWISE_TRIP_CREATION_PASSWORD is not set: creating trips is disabled.',
     );
