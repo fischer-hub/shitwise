@@ -1,4 +1,4 @@
-import React, {FormEvent, useEffect, useMemo, useState} from 'react';
+import React, {FormEvent, useEffect, useMemo, useRef, useState} from 'react';
 import {
   computeBalances,
   computeSplit,
@@ -9,17 +9,24 @@ import {
   SplitType,
   toCents,
 } from '../bills/split';
+import {prepareReceipt, receiptAccept} from './receipt';
 import {errorMessage} from './serviceError';
 import {
   addBill,
   addSettlement,
   deleteBill,
   deleteSettlement,
+  fetchReceipt,
   listLedger,
   listMembers,
+  NewTripBill,
+  removeReceipt,
   Trip,
+  TripBill,
   TripLedger,
   TripMember,
+  updateBill,
+  uploadReceipt,
 } from './tripApi';
 import './bills.css';
 
@@ -36,25 +43,61 @@ const dateLabel = new Intl.DateTimeFormat(undefined, {
   timeStyle: 'short',
 });
 
+type ReceiptChange = {file: File | null; remove: boolean};
+
+/** What was typed per person, back from a saved split (for editing). */
+function initialValues(bill: TripBill): Record<string, string> {
+  if (bill.splitType === 'equal') {
+    return {};
+  }
+  return Object.fromEntries(
+    bill.splits.map(split => [split.participant, String(split.value)]),
+  );
+}
+
 function BillForm({
   members,
   userId,
+  bill,
   onSave,
+  onCancel,
 }: {
   members: TripMember[];
   userId: string;
-  onSave: (bill: Parameters<typeof addBill>[1]) => Promise<void>;
+  /** The bill being edited; a new bill when absent. */
+  bill?: TripBill;
+  onSave: (bill: NewTripBill, receipt: ReceiptChange) => Promise<void>;
+  onCancel?: () => void;
 }) {
-  const [description, setDescription] = useState('');
-  const [amount, setAmount] = useState('');
-  const [paidBy, setPaidBy] = useState(userId);
-  const [splitType, setSplitType] = useState<SplitType>('equal');
-  const [included, setIncluded] = useState(() =>
-    members.map(member => member.user_id),
+  const [description, setDescription] = useState(bill?.description ?? '');
+  const [amount, setAmount] = useState(
+    bill ? (bill.amountCents / 100).toFixed(2) : '',
   );
-  const [values, setValues] = useState<Record<string, string>>({});
+  const [paidBy, setPaidBy] = useState(bill?.paidBy ?? userId);
+  const [splitType, setSplitType] = useState<SplitType>(
+    bill?.splitType ?? 'equal',
+  );
+  const [included, setIncluded] = useState(() =>
+    bill
+      ? bill.splits.map(split => split.participant)
+      : members.map(member => member.user_id),
+  );
+  const [values, setValues] = useState<Record<string, string>>(() =>
+    bill ? initialValues(bill) : {},
+  );
+  const [receiptFile, setReceiptFile] = useState<File | null>(null);
+  const [removeCurrent, setRemoveCurrent] = useState(false);
+  const fileInput = useRef<HTMLInputElement>(null);
+  const heading = useRef<HTMLHeadingElement>(null);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
+
+  useEffect(() => {
+    if (bill) {
+      heading.current?.scrollIntoView?.({block: 'start', behavior: 'smooth'});
+      heading.current?.focus();
+    }
+  }, [bill]);
 
   const totalCents = toCents(parseNumber(amount));
   const participants = members.filter(member =>
@@ -96,15 +139,22 @@ function BillForm({
     }
     setSaving(true);
     try {
-      await onSave({
-        description: description.trim(),
-        amountCents: totalCents,
-        paidBy,
-        splitType,
-        splits: result.splits,
-      });
+      await onSave(
+        {
+          description: description.trim(),
+          amountCents: totalCents,
+          paidBy,
+          splitType,
+          splits: result.splits,
+        },
+        {file: receiptFile, remove: removeCurrent},
+      );
       setDescription('');
       setAmount('');
+      setReceiptFile(null);
+      if (fileInput.current) {
+        fileInput.current.value = '';
+      }
       setValues(
         splitType === 'shares'
           ? Object.fromEntries(members.map(member => [member.user_id, '1']))
@@ -125,7 +175,9 @@ function BillForm({
   return (
     <form className="trip-form bills-form" onSubmit={submit}>
       <div className="trip-form-fields">
-        <h3>Add a bill</h3>
+        <h3 tabIndex={-1} ref={heading}>
+          {bill ? `Edit “${bill.description}”` : 'Add a bill'}
+        </h3>
         <label>
           Description
           <input
@@ -236,6 +288,39 @@ function BillForm({
             <p className="bills-hint">{result.error}</p>
           ) : null}
         </fieldset>
+        <div className="bills-receipt-field">
+          <label>
+            Receipt (photo or PDF, optional)
+            <input
+              ref={fileInput}
+              type="file"
+              accept={receiptAccept}
+              onChange={event => {
+                setReceiptFile(event.currentTarget.files?.[0] ?? null);
+                setRemoveCurrent(false);
+              }}
+              disabled={saving}
+            />
+          </label>
+          {bill?.receipt && !receiptFile ? (
+            <label className="bills-person">
+              <input
+                type="checkbox"
+                checked={removeCurrent}
+                onChange={event =>
+                  setRemoveCurrent(event.currentTarget.checked)
+                }
+                disabled={saving}
+              />
+              Remove the attached receipt ({bill.receipt.name})
+            </label>
+          ) : null}
+          {bill?.receipt && receiptFile ? (
+            <p className="bills-hint">
+              Replaces the attached receipt ({bill.receipt.name}).
+            </p>
+          ) : null}
+        </div>
       </div>
       {error ? (
         <p role="alert" className="trip-error">
@@ -243,11 +328,73 @@ function BillForm({
         </p>
       ) : null}
       <div className="trip-form-actions">
+        {onCancel ? (
+          <button type="button" disabled={saving} onClick={onCancel}>
+            Cancel
+          </button>
+        ) : null}
         <button className="trip-primary" disabled={saving}>
-          {saving ? 'Saving bill…' : 'Save bill'}
+          {saving ? 'Saving bill…' : bill ? 'Save changes' : 'Save bill'}
         </button>
       </div>
     </form>
+  );
+}
+
+/** Inline preview: the file needs the session, so it can't be a plain link. */
+function ReceiptPreview({trip, bill}: {trip: string; bill: TripBill}) {
+  const [url, setUrl] = useState<string>();
+  const [error, setError] = useState('');
+
+  useEffect(() => {
+    let active = true;
+    let objectUrl: string | undefined;
+    fetchReceipt(trip, bill)
+      .then(blob => {
+        objectUrl = URL.createObjectURL(blob);
+        if (active) {
+          setUrl(objectUrl);
+        } else {
+          URL.revokeObjectURL(objectUrl);
+        }
+      })
+      .catch(failure => active && setError(errorMessage(failure)));
+    return () => {
+      active = false;
+      if (objectUrl) {
+        URL.revokeObjectURL(objectUrl);
+      }
+    };
+  }, [trip, bill]);
+
+  if (error) {
+    return (
+      <p role="alert" className="trip-error">
+        {error}
+      </p>
+    );
+  }
+  if (!url || !bill.receipt) {
+    return <p role="status">Loading receipt…</p>;
+  }
+  const pdf = bill.receipt.type === 'application/pdf';
+  return (
+    <div className="bills-receipt-preview">
+      {pdf ? (
+        <object data={url} type="application/pdf" aria-label="Receipt">
+          <p>This browser can't show PDFs here.</p>
+        </object>
+      ) : (
+        <img src={url} alt={`Receipt for ${bill.description}`} />
+      )}
+      <a
+        href={url}
+        download={bill.receipt.name}
+        target="_blank"
+        rel="noreferrer">
+        Open {bill.receipt.name}
+      </a>
+    </div>
   );
 }
 
@@ -266,6 +413,8 @@ export default function TripBills({
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const [version, setVersion] = useState(0);
+  const [editing, setEditing] = useState<TripBill>();
+  const [viewing, setViewing] = useState<string>();
 
   useEffect(() => {
     const request = new AbortController();
@@ -394,11 +543,37 @@ export default function TripBills({
       </section>
 
       <BillForm
-        key={members.map(member => member.user_id).join()}
+        key={`${editing?.id ?? 'new'}:${members
+          .map(member => member.user_id)
+          .join()}`}
         members={members}
         userId={userId}
-        onSave={async bill => {
-          await addBill(trip.id, bill);
+        bill={editing}
+        onCancel={editing ? () => setEditing(undefined) : undefined}
+        onSave={async (bill, receipt) => {
+          // Check the file before saving, so a bad file doesn't leave a
+          // half-saved bill behind.
+          const prepared = receipt.file
+            ? await prepareReceipt(receipt.file)
+            : undefined;
+          const id = editing
+            ? (await updateBill(trip.id, editing.id, bill), editing.id)
+            : await addBill(trip.id, bill);
+          setEditing(undefined);
+          setVersion(value => value + 1);
+          try {
+            if (prepared) {
+              await uploadReceipt(trip.id, id, prepared.file, prepared.name);
+            } else if (receipt.remove) {
+              await removeReceipt(trip.id, id);
+            }
+          } catch (failure) {
+            setError(
+              `The bill was saved, but its receipt could not be ${
+                prepared ? 'uploaded' : 'removed'
+              }: ${errorMessage(failure)} Use Edit to try again.`,
+            );
+          }
           setVersion(value => value + 1);
         }}
       />
@@ -434,19 +609,48 @@ export default function TripBills({
                       </ul>
                     </details>
                   </div>
-                  <button
-                    type="button"
-                    disabled={busy}
-                    aria-label={`Delete ${entry.bill.description}`}
-                    onClick={() => {
-                      if (
-                        window.confirm(`Delete “${entry.bill.description}”?`)
-                      ) {
-                        change(() => deleteBill(trip.id, entry.bill.id));
-                      }
-                    }}>
-                    Delete
-                  </button>
+                  <div className="bills-item-actions">
+                    {entry.bill.receipt ? (
+                      <button
+                        type="button"
+                        aria-expanded={viewing === entry.bill.id}
+                        onClick={() =>
+                          setViewing(current =>
+                            current === entry.bill.id
+                              ? undefined
+                              : entry.bill.id,
+                          )
+                        }>
+                        Receipt
+                      </button>
+                    ) : null}
+                    <button
+                      type="button"
+                      disabled={busy}
+                      aria-label={`Edit ${entry.bill.description}`}
+                      onClick={() => setEditing(entry.bill)}>
+                      Edit
+                    </button>
+                    <button
+                      type="button"
+                      disabled={busy}
+                      aria-label={`Delete ${entry.bill.description}`}
+                      onClick={() => {
+                        if (
+                          window.confirm(`Delete “${entry.bill.description}”?`)
+                        ) {
+                          if (editing?.id === entry.bill.id) {
+                            setEditing(undefined);
+                          }
+                          change(() => deleteBill(trip.id, entry.bill.id));
+                        }
+                      }}>
+                      Delete
+                    </button>
+                  </div>
+                  {viewing === entry.bill.id && entry.bill.receipt ? (
+                    <ReceiptPreview trip={trip.id} bill={entry.bill} />
+                  ) : null}
                 </li>
               ) : (
                 <li key={entry.settlement.id}>

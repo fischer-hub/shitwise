@@ -57,7 +57,11 @@ export type NewTripBill = {
   splits: BillSplit[];
 };
 
-export type TripLedger = {bills: Bill[]; settlements: Settlement[]};
+export type Receipt = {type: string; name: string};
+export type TripBill = Bill & {receipt: Receipt | null};
+export type TripLedger = {bills: TripBill[]; settlements: Settlement[]};
+
+const receiptBucket = 'receipts';
 
 const usingServer = () => backendKind() === 'sqlite';
 
@@ -400,6 +404,8 @@ type BillRow = {
   split_type: SplitType;
   splits: BillSplit[];
   created_at: string;
+  receipt_type: string | null;
+  receipt_name: string | null;
 };
 
 type SettlementRow = {
@@ -410,7 +416,7 @@ type SettlementRow = {
   created_at: string;
 };
 
-const toBill = (row: BillRow): Bill => ({
+const toBill = (row: BillRow): TripBill => ({
   id: row.id,
   description: row.description,
   amountCents: row.amount_cents,
@@ -418,6 +424,9 @@ const toBill = (row: BillRow): Bill => ({
   splitType: row.split_type,
   splits: row.splits,
   createdAt: new Date(row.created_at),
+  receipt: row.receipt_type
+    ? {type: row.receipt_type, name: row.receipt_name ?? 'receipt'}
+    : null,
 });
 
 const toSettlement = (row: SettlementRow): Settlement => ({
@@ -446,7 +455,9 @@ export async function listLedger(
   const client = getSupabaseClient();
   const bills = client
     .from('trip_bills')
-    .select('id,description,amount_cents,paid_by,split_type,splits,created_at')
+    .select(
+      'id,description,amount_cents,paid_by,split_type,splits,created_at,receipt_type,receipt_name',
+    )
     .eq('trip_id', trip)
     .order('created_at', {ascending: false});
   const settlements = client
@@ -473,13 +484,44 @@ export async function listLedger(
   };
 }
 
-export async function addBill(trip: string, bill: NewTripBill) {
+/** Adds a bill and returns its id. */
+export async function addBill(
+  trip: string,
+  bill: NewTripBill,
+): Promise<string> {
   if (usingServer()) {
-    await server.api(`/trips/${trip}/bills`, {method: 'POST', body: bill});
+    const {id} = await server.api<{id: string}>(`/trips/${trip}/bills`, {
+      method: 'POST',
+      body: bill,
+    });
+    return id;
+  }
+  const {data, error, status} = await getSupabaseClient()
+    .rpc('add_trip_bill', {
+      p_trip: trip,
+      p_description: bill.description,
+      p_amount_cents: bill.amountCents,
+      p_paid_by: bill.paidBy,
+      p_split_type: bill.splitType,
+      p_splits: bill.splits,
+    })
+    .returns<string>();
+  if (error) {
+    throw {...error, status};
+  }
+  if (!data) {
+    throw new Error('Saving the bill did not return it.');
+  }
+  return data;
+}
+
+export async function updateBill(trip: string, id: string, bill: NewTripBill) {
+  if (usingServer()) {
+    await server.api(`/trips/${trip}/bills/${id}`, {method: 'PUT', body: bill});
     return;
   }
-  const {error, status} = await getSupabaseClient().rpc('add_trip_bill', {
-    p_trip: trip,
+  const {error, status} = await getSupabaseClient().rpc('update_trip_bill', {
+    p_bill: id,
     p_description: bill.description,
     p_amount_cents: bill.amountCents,
     p_paid_by: bill.paidBy,
@@ -496,12 +538,83 @@ export async function deleteBill(trip: string, bill: string) {
     await server.api(`/trips/${trip}/bills/${bill}`, {method: 'DELETE'});
     return;
   }
+  // The stored file is not removed with the row, so delete it first.
+  await getSupabaseClient()
+    .storage.from(receiptBucket)
+    .remove([`${trip}/${bill}`]);
   const {error, status} = await getSupabaseClient().rpc('delete_trip_bill', {
     p_bill: bill,
   });
   if (error) {
     throw {...error, status};
   }
+}
+
+/** Attaches (or replaces) the receipt photo/PDF of a bill. */
+export async function uploadReceipt(
+  trip: string,
+  bill: string,
+  file: Blob,
+  name: string,
+) {
+  if (usingServer()) {
+    await server.upload(`/trips/${trip}/bills/${bill}/receipt`, file, name);
+    return;
+  }
+  const client = getSupabaseClient();
+  const path = `${trip}/${bill}`;
+  const stored = await client.storage
+    .from(receiptBucket)
+    .upload(path, file, {upsert: true, contentType: file.type});
+  if (stored.error) {
+    throw stored.error;
+  }
+  const {error, status} = await client.rpc('set_trip_bill_receipt', {
+    p_bill: bill,
+    p_path: path,
+    p_type: file.type,
+    p_name: name,
+  });
+  if (error) {
+    throw {...error, status};
+  }
+}
+
+export async function removeReceipt(trip: string, bill: string) {
+  if (usingServer()) {
+    await server.api(`/trips/${trip}/bills/${bill}/receipt`, {
+      method: 'DELETE',
+    });
+    return;
+  }
+  const client = getSupabaseClient();
+  const {error, status} = await client.rpc('set_trip_bill_receipt', {
+    p_bill: bill,
+    p_path: null,
+    p_type: null,
+    p_name: null,
+  });
+  if (error) {
+    throw {...error, status};
+  }
+  await client.storage.from(receiptBucket).remove([`${trip}/${bill}`]);
+}
+
+/** The receipt file; served only to trip members, so fetched with the session. */
+export async function fetchReceipt(trip: string, bill: TripBill) {
+  const blob = usingServer()
+    ? await server.download(`/trips/${trip}/bills/${bill.id}/receipt`)
+    : await (async () => {
+        const {data, error} = await getSupabaseClient()
+          .storage.from(receiptBucket)
+          .download(`${trip}/${bill.id}`);
+        if (error) {
+          throw error;
+        }
+        return data;
+      })();
+  // Use the validated type, not whatever the response claims.
+  return new Blob([blob], {type: bill.receipt?.type ?? blob.type});
 }
 
 export async function addSettlement(

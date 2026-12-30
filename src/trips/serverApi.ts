@@ -69,6 +69,50 @@ export async function api<T>(path: string, options: Options = {}): Promise<T> {
   return data as T;
 }
 
+function authHeaders(): Record<string, string> {
+  const token = readToken() ?? memoryToken;
+  return token ? {authorization: `Bearer ${token}`} : {};
+}
+
+async function failureOf(response: Response) {
+  let message = `Request failed (${response.status}).`;
+  let code: string | undefined;
+  try {
+    const data = await response.json();
+    message = data?.message ?? message;
+    code = data?.code;
+  } catch {}
+  return {message, code, status: response.status};
+}
+
+/** Uploads a file as the raw request body (receipts). */
+export async function upload<T>(path: string, file: Blob, name: string) {
+  const response = await fetch(`${apiBaseUrl()}/api${path}`, {
+    method: 'PUT',
+    headers: {
+      ...authHeaders(),
+      'content-type': file.type || 'application/octet-stream',
+      'x-file-name': encodeURIComponent(name),
+    },
+    body: file,
+  });
+  if (!response.ok) {
+    throw await failureOf(response);
+  }
+  return (await response.json()) as T;
+}
+
+/** Downloads a file the server only hands out with the session token. */
+export async function download(path: string): Promise<Blob> {
+  const response = await fetch(`${apiBaseUrl()}/api${path}`, {
+    headers: authHeaders(),
+  });
+  if (!response.ok) {
+    throw await failureOf(response);
+  }
+  return response.blob();
+}
+
 export const query = (params: Record<string, string | number>) =>
   '?' +
   new URLSearchParams(

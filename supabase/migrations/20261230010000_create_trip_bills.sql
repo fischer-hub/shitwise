@@ -13,6 +13,11 @@ create table public.trip_bills (
   splits jsonb not null,
   created_by uuid not null,
   created_at timestamptz not null default now(),
+  -- Receipt in the private "receipts" bucket at <trip id>/<bill id>.
+  receipt_path text,
+  receipt_type text check (receipt_type in
+    ('application/pdf', 'image/jpeg', 'image/png', 'image/webp', 'image/heic')),
+  receipt_name text check (char_length(receipt_name) <= 120),
   foreign key (trip_id, paid_by) references public.trip_members (trip_id, user_id) on delete cascade,
   foreign key (trip_id, created_by) references public.trip_members (trip_id, user_id) on delete cascade
 );
@@ -45,19 +50,16 @@ create policy trip_bill_read on public.trip_bills for select to authenticated
 create policy trip_settlement_read on public.trip_settlements for select to authenticated
   using (trip_private.is_member(trip_id));
 
-create function public.add_trip_bill(
+-- Shared by add_trip_bill and update_trip_bill; raises on invalid input.
+create function trip_private.check_trip_bill(
   p_trip uuid, p_description text, p_amount_cents integer, p_paid_by uuid,
   p_split_type text, p_splits jsonb
-) returns uuid
-language plpgsql security definer set search_path = ''
+) returns void
+language plpgsql stable security definer set search_path = ''
 as $$
 declare
-  new_bill uuid;
   split_count integer;
 begin
-  if not trip_private.is_member(p_trip) then
-    raise exception 'Join the trip before adding bills.' using errcode = '42501';
-  end if;
   if p_description is null or char_length(btrim(p_description)) not between 1 and 120 then
     raise exception 'Describe the bill in 1 to 120 characters.' using errcode = '22023';
   end if;
@@ -108,12 +110,86 @@ begin
     raise exception 'The split does not add up to the bill total.' using errcode = '22023';
   end if;
 
+end;
+$$;
+
+create function public.add_trip_bill(
+  p_trip uuid, p_description text, p_amount_cents integer, p_paid_by uuid,
+  p_split_type text, p_splits jsonb
+) returns uuid
+language plpgsql security definer set search_path = ''
+as $$
+declare
+  new_bill uuid;
+begin
+  if not trip_private.is_member(p_trip) then
+    raise exception 'Join the trip before adding bills.' using errcode = '42501';
+  end if;
+  perform trip_private.check_trip_bill(
+    p_trip, p_description, p_amount_cents, p_paid_by, p_split_type, p_splits);
+
   insert into public.trip_bills
     (trip_id, description, amount_cents, paid_by, split_type, splits, created_by)
   values
     (p_trip, btrim(p_description), p_amount_cents, p_paid_by, p_split_type, p_splits, auth.uid())
   returning id into new_bill;
   return new_bill;
+end;
+$$;
+
+create function public.update_trip_bill(
+  p_bill uuid, p_description text, p_amount_cents integer, p_paid_by uuid,
+  p_split_type text, p_splits jsonb
+) returns void
+language plpgsql security definer set search_path = ''
+as $$
+declare
+  bill_trip uuid;
+begin
+  select trip_id into bill_trip from public.trip_bills
+  where id = p_bill and trip_private.is_member(trip_id);
+  if not found then
+    raise exception 'That bill does not exist on your trips.' using errcode = '42501';
+  end if;
+  perform trip_private.check_trip_bill(
+    bill_trip, p_description, p_amount_cents, p_paid_by, p_split_type, p_splits);
+
+  update public.trip_bills
+  set description = btrim(p_description), amount_cents = p_amount_cents,
+      paid_by = p_paid_by, split_type = p_split_type, splits = p_splits
+  where id = p_bill;
+end;
+$$;
+
+-- Records (or with p_path null clears) the receipt the client uploaded to
+-- storage at <trip id>/<bill id>.
+create function public.set_trip_bill_receipt(
+  p_bill uuid, p_path text, p_type text, p_name text
+) returns void
+language plpgsql security definer set search_path = ''
+as $$
+declare
+  bill public.trip_bills%rowtype;
+begin
+  select * into bill from public.trip_bills
+  where id = p_bill and trip_private.is_member(trip_id);
+  if not found then
+    raise exception 'That bill does not exist on your trips.' using errcode = '42501';
+  end if;
+  if p_path is not null and (
+    p_path <> bill.trip_id::text || '/' || bill.id::text
+    or p_type is null
+    or p_type not in ('application/pdf', 'image/jpeg', 'image/png', 'image/webp', 'image/heic')
+  ) then
+    raise exception 'Receipts must be a photo (JPEG, PNG, WebP, HEIC) or a PDF.' using errcode = '22023';
+  end if;
+
+  update public.trip_bills
+  set receipt_path = p_path,
+      receipt_type = case when p_path is null then null else p_type end,
+      receipt_name = case when p_path is null then null
+                     else left(coalesce(nullif(btrim(p_name), ''), 'receipt'), 120) end
+  where id = p_bill;
 end;
 $$;
 
@@ -169,15 +245,60 @@ begin
 end;
 $$;
 
+revoke all on function trip_private.check_trip_bill(uuid, text, integer, uuid, text, jsonb)
+  from public, anon, authenticated;
+
 revoke all on function public.add_trip_bill(uuid, text, integer, uuid, text, jsonb),
+  public.update_trip_bill(uuid, text, integer, uuid, text, jsonb),
+  public.set_trip_bill_receipt(uuid, text, text, text),
   public.delete_trip_bill(uuid),
   public.add_trip_settlement(uuid, uuid, uuid, integer),
   public.delete_trip_settlement(uuid)
   from public, anon, authenticated;
 grant execute on function public.add_trip_bill(uuid, text, integer, uuid, text, jsonb),
+  public.update_trip_bill(uuid, text, integer, uuid, text, jsonb),
+  public.set_trip_bill_receipt(uuid, text, text, text),
   public.delete_trip_bill(uuid),
   public.add_trip_settlement(uuid, uuid, uuid, integer),
   public.delete_trip_settlement(uuid)
   to authenticated;
+
+-- Receipt files: private bucket, objects at <trip id>/<bill id>, readable and
+-- writable by members of that trip only.
+insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
+values ('receipts', 'receipts', false, 10485760,
+  array['application/pdf', 'image/jpeg', 'image/png', 'image/webp', 'image/heic'])
+on conflict (id) do nothing;
+
+create function trip_private.can_access_receipt(p_name text) returns boolean
+language plpgsql stable security definer set search_path = ''
+as $$
+declare
+  parts text[] := string_to_array(p_name, '/');
+  uuid_pattern constant text := '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$';
+begin
+  if cardinality(parts) <> 2 or parts[1] !~ uuid_pattern or parts[2] !~ uuid_pattern then
+    return false;
+  end if;
+  return exists (
+    select 1 from public.trip_bills b
+    where b.id = parts[2]::uuid and b.trip_id = parts[1]::uuid
+      and trip_private.is_member(b.trip_id)
+  );
+end;
+$$;
+
+revoke all on function trip_private.can_access_receipt(text) from public, anon, authenticated;
+grant execute on function trip_private.can_access_receipt(text) to authenticated;
+
+create policy receipt_read on storage.objects for select to authenticated
+  using (bucket_id = 'receipts' and trip_private.can_access_receipt(name));
+create policy receipt_insert on storage.objects for insert to authenticated
+  with check (bucket_id = 'receipts' and trip_private.can_access_receipt(name));
+create policy receipt_update on storage.objects for update to authenticated
+  using (bucket_id = 'receipts' and trip_private.can_access_receipt(name))
+  with check (bucket_id = 'receipts' and trip_private.can_access_receipt(name));
+create policy receipt_delete on storage.objects for delete to authenticated
+  using (bucket_id = 'receipts' and trip_private.can_access_receipt(name));
 
 commit;

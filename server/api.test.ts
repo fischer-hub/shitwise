@@ -1,6 +1,9 @@
 import assert from 'node:assert/strict';
+import {existsSync, mkdtempSync} from 'node:fs';
+import {tmpdir} from 'node:os';
+import {join} from 'node:path';
 import {test} from 'node:test';
-import {createApi, HttpError} from './api.ts';
+import {createApi, FileResponse, HttpError, receiptType} from './api.ts';
 import {openDatabase} from './db.ts';
 import {claimReminders} from './reminders.ts';
 import {shiftDay, slotInstant, tripClock} from './time.ts';
@@ -9,22 +12,28 @@ const password = 'correct horse battery staple';
 
 function setup() {
   const db = openDatabase(':memory:');
-  const api = createApi(db, {tripCreationPassword: password});
-  const as = (token?: string) => (method: string, path: string, body?: any) => {
-    const url = new URL(path, 'http://x');
-    return api.handle({
-      method,
-      path: url.pathname.split('/').filter(Boolean),
-      query: url.searchParams,
-      body,
-      headers: token ? {authorization: `Bearer ${token}`} : {},
-    }) as any;
-  };
+  const receiptsDir = mkdtempSync(join(tmpdir(), 'shitwise-receipts-'));
+  const api = createApi(db, {tripCreationPassword: password, receiptsDir});
+  const as =
+    (token?: string) =>
+    (method: string, path: string, body?: any, headers = {}) => {
+      const url = new URL(path, 'http://x');
+      return api.handle({
+        method,
+        path: url.pathname.split('/').filter(Boolean),
+        query: url.searchParams,
+        body,
+        headers: {
+          ...(token ? {authorization: `Bearer ${token}`} : {}),
+          ...headers,
+        },
+      }) as any;
+    };
   const guest = () => {
     const session = as()('POST', '/session');
     return {id: session.user.id as string, call: as(session.token)};
   };
-  return {db, api, as, guest};
+  return {db, api, as, guest, receiptsDir};
 }
 
 const fails = (work: () => unknown, status: number, message?: RegExp) => {
@@ -317,4 +326,134 @@ test('push subscriptions belong to one guest and booking reminders are claimed o
   assert.equal(reminders.length, 1);
   assert.equal(reminders[0].kind, 'booking');
   assert.equal(claimReminders(db, new Date(startsAt - 2 * 60_000)).length, 0);
+});
+
+test('bills can be edited and carry one receipt', () => {
+  const {guest, receiptsDir} = setup();
+  const alex = guest();
+  const sam = guest();
+  const outsider = guest();
+  const id = trip(alex.call);
+  sam.call('POST', '/join', {
+    token: alex.call('GET', `/trips/${id}/invite`).token,
+    displayName: 'Sam',
+  });
+  const bills = `/trips/${id}/bills`;
+  const {id: bill} = alex.call('POST', bills, {
+    description: 'Groceries',
+    amountCents: 3000,
+    paidBy: alex.id,
+    splitType: 'equal',
+    splits: [
+      {participant: alex.id, value: 1},
+      {participant: sam.id, value: 1},
+    ],
+  });
+
+  // Any member can edit; the split is recomputed.
+  sam.call('PUT', `${bills}/${bill}`, {
+    description: 'Groceries + beer',
+    amountCents: 4000,
+    paidBy: sam.id,
+    splitType: 'exact',
+    splits: [
+      {participant: alex.id, value: 10},
+      {participant: sam.id, value: 30},
+    ],
+  });
+  let [edited] = alex.call('GET', bills).bills;
+  assert.equal(edited.description, 'Groceries + beer');
+  assert.equal(edited.paid_by, sam.id);
+  assert.deepEqual(
+    edited.splits.map((split: any) => split.amountCents),
+    [1000, 3000],
+  );
+  fails(
+    () =>
+      sam.call('PUT', `${bills}/${bill}`, {
+        description: 'Bad',
+        amountCents: 4000,
+        paidBy: sam.id,
+        splitType: 'exact',
+        splits: [{participant: sam.id, value: 1}],
+      }),
+    400,
+    /left to assign/,
+  );
+  fails(() => outsider.call('PUT', `${bills}/${bill}`, {}), 404);
+
+  // Receipts: type comes from the bytes, not from the client.
+  const pdf = Buffer.from('%PDF-1.7\n%fake receipt\n');
+  assert.deepEqual(
+    alex.call('PUT', `${bills}/${bill}/receipt`, pdf, {
+      'x-file-name': encodeURIComponent('Kassenbon März.pdf'),
+    }),
+    {type: 'application/pdf', name: 'Kassenbon März.pdf'},
+  );
+  [edited] = sam.call('GET', bills).bills;
+  assert.equal(edited.receipt_type, 'application/pdf');
+  const file = sam.call('GET', `${bills}/${bill}/receipt`);
+  assert.ok(file instanceof FileResponse);
+  assert.equal(file.type, 'application/pdf');
+  assert.deepEqual(file.data, pdf);
+  fails(() => outsider.call('GET', `${bills}/${bill}/receipt`), 404);
+  fails(
+    () =>
+      alex.call(
+        'PUT',
+        `${bills}/${bill}/receipt`,
+        Buffer.from('<svg onload="alert(1)"></svg>'),
+      ),
+    400,
+    /photo|PDF/,
+  );
+
+  alex.call('DELETE', `${bills}/${bill}/receipt`);
+  fails(() => alex.call('GET', `${bills}/${bill}/receipt`), 404);
+  assert.equal(existsSync(join(receiptsDir, bill)), false);
+
+  // Deleting a bill removes its receipt file too.
+  alex.call(
+    'PUT',
+    `${bills}/${bill}/receipt`,
+    Buffer.from([0xff, 0xd8, 0xff, 0xe0]),
+  );
+  assert.equal(existsSync(join(receiptsDir, bill)), true);
+  alex.call('DELETE', `${bills}/${bill}`);
+  assert.equal(existsSync(join(receiptsDir, bill)), false);
+});
+
+test('receipt types are recognised from their bytes', () => {
+  const bytes = (...values: number[]) => Buffer.from(values);
+  assert.equal(receiptType(Buffer.from('%PDF-1.4')), 'application/pdf');
+  assert.equal(receiptType(bytes(0xff, 0xd8, 0xff, 0xdb)), 'image/jpeg');
+  assert.equal(
+    receiptType(bytes(0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a)),
+    'image/png',
+  );
+  assert.equal(receiptType(Buffer.from('RIFF\0\0\0\0WEBPVP8 ')), 'image/webp');
+  assert.equal(receiptType(Buffer.from('\0\0\0\x18ftypheic')), 'image/heic');
+  assert.equal(receiptType(Buffer.from('<html>')), undefined);
+  assert.equal(receiptType(Buffer.from('GIF89a')), undefined);
+});
+
+test('older databases gain the receipt columns', async () => {
+  const {DatabaseSync} = await import('node:sqlite');
+  const path = join(mkdtempSync(join(tmpdir(), 'shitwise-db-')), 'old.db');
+  const old = new DatabaseSync(path);
+  old.exec(
+    `CREATE TABLE trip_bills (id TEXT PRIMARY KEY, trip_id TEXT NOT NULL,
+       description TEXT NOT NULL, amount_cents INTEGER NOT NULL, paid_by TEXT NOT NULL,
+       split_type TEXT NOT NULL, splits TEXT NOT NULL, created_by TEXT NOT NULL,
+       created_at TEXT NOT NULL)`,
+  );
+  old.close();
+  const upgraded = openDatabase(path);
+  const columns = (
+    upgraded.prepare('PRAGMA table_info(trip_bills)').all() as {name: string}[]
+  ).map(column => column.name);
+  assert.ok(
+    columns.includes('receipt_type') && columns.includes('receipt_name'),
+  );
+  upgraded.close();
 });

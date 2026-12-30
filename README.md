@@ -199,7 +199,7 @@ Every trip has a **Bills** tab for splitting shared costs (toilet paper, air fre
 | shares | a number of shares | 1 / 2 → 10 / 20 |
 | `+/-` adjustment | an extra amount on top of an equal split | +6 / 0 → 18 / 12 |
 
-Amounts are calculated in cents and leftover cents are distributed, so a split always adds up to the exact total (`src/bills/split.ts`). The tab shows everyone's balance, a simplified **Settle up** list (who pays whom) with **Record payment**, and a history where bills and payments can be deleted.
+Amounts are calculated in cents and leftover cents are distributed, so a split always adds up to the exact total (`src/bills/split.ts`). The tab shows everyone's balance, a simplified **Settle up** list (who pays whom) with **Record payment**, and a history where bills can be edited and bills and payments deleted. A bill can carry a receipt (photo or PDF, up to 10 MB; photos are shrunk in the browser before upload).
 
 # Storage backends (web app)
 
@@ -232,13 +232,14 @@ npm run build:web
 SHITWISE_TRIP_CREATION_PASSWORD='…' PORT=8787 npm run server
 ```
 
-The server creates and manages the database itself (`SHITWISE_DB`, default `data/shitwise.db`, WAL mode); back it up by copying the file while the server is stopped, or with `sqlite3 data/shitwise.db ".backup backup.db"`. Server settings:
+The server creates and manages the database itself (`SHITWISE_DB`, default `data/shitwise.db`, WAL mode); back it up by copying the file while the server is stopped, or with `sqlite3 data/shitwise.db ".backup backup.db"`, together with the `receipts/` folder next to it. Server settings:
 
 | Variable | Purpose |
 | --- | --- |
 | `PORT`, `HOST` | listen address (default `0.0.0.0:8787`) |
 | `SHITWISE_DB` | database file |
 | `SHITWISE_STATIC_DIR` | built web app to serve (default `dist`) |
+| `SHITWISE_RECEIPTS_DIR` | receipt photos/PDFs (default `receipts/` next to the database) |
 | `SHITWISE_TRIP_CREATION_PASSWORD` | organizer password; trip creation is disabled without it |
 | `SHITWISE_CORS_ORIGIN` | only if the web app is served from a different origin (then also set `VITE_API_URL`) |
 | `WEB_PUSH_PUBLIC_KEY`, `WEB_PUSH_PRIVATE_KEY`, `WEB_PUSH_CONTACT` | enable reminders; the server sends them every minute, no cron needed. The public key also goes into `VITE_WEB_PUSH_PUBLIC_KEY` |
@@ -289,7 +290,7 @@ nixosConfigurations.myhost = nixpkgs.lib.nixosSystem {
 };
 ```
 
-The service runs as a hardened `DynamicUser` and keeps its database in `/var/lib/shitwise/shitwise.db` (back it up with `sqlite3 /var/lib/shitwise/shitwise.db ".backup /root/shitwise.db"`). Other options: `host`, `port`, `openFirewall`, `corsOrigin`, `extraEnvironment`. Build the package alone with `nix build .#shitwise`.
+The service runs as a hardened `DynamicUser` and keeps its database and receipts in `/var/lib/shitwise/` (back up the whole directory; for a consistent database copy while it runs, `sqlite3 /var/lib/shitwise/shitwise.db ".backup /root/shitwise.db"`). Other options: `host`, `port`, `openFirewall`, `corsOrigin`, `extraEnvironment`. Build the package alone with `nix build .#shitwise`.
 
 ### Other Linux distributions
 
@@ -297,7 +298,7 @@ The service runs as a hardened `DynamicUser` and keeps its database in `/var/lib
 
 ## Running with Supabase
 
-Follow **Supabase setup** above and additionally apply the [bills migration](supabase/migrations/20261230010000_create_trip_bills.sql), which adds the per-trip bill tables with member-only access.
+Follow **Supabase setup** above and additionally apply the [bills migration](supabase/migrations/20261230010000_create_trip_bills.sql), which adds the per-trip bill tables with member-only access and a private `receipts` Storage bucket readable by trip members only.
 
 ## Secrets with SOPS
 

@@ -115,6 +115,8 @@ const SCHEMA = `
     splits TEXT NOT NULL,
     created_by TEXT NOT NULL,
     created_at TEXT NOT NULL,
+    receipt_type TEXT,
+    receipt_name TEXT,
     FOREIGN KEY (trip_id, paid_by) REFERENCES trip_members (trip_id, user_id) ON DELETE CASCADE
   );
   CREATE INDEX IF NOT EXISTS trip_bills_trip_idx ON trip_bills (trip_id, created_at);
@@ -158,7 +160,24 @@ export function openDatabase(path: string): DatabaseSync {
     }
   }
   db.exec(SCHEMA);
+  upgrade(db);
   return db;
+}
+
+/** Adds columns introduced after a database was created. */
+function upgrade(db: DatabaseSync) {
+  const columns = (table: string) =>
+    new Set(
+      (db.prepare(`PRAGMA table_info(${table})`).all() as {name: string}[]).map(
+        column => column.name,
+      ),
+    );
+  const bills = columns('trip_bills');
+  for (const column of ['receipt_type', 'receipt_name']) {
+    if (!bills.has(column)) {
+      db.exec(`ALTER TABLE trip_bills ADD COLUMN ${column} TEXT`);
+    }
+  }
 }
 
 /** Runs `work` in a transaction (node:sqlite has no helper for this). */

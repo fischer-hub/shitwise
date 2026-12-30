@@ -4,6 +4,8 @@ import {
   randomUUID,
   timingSafeEqual,
 } from 'node:crypto';
+import {mkdirSync, readFileSync, rmSync, writeFileSync} from 'node:fs';
+import {join} from 'node:path';
 import type {IncomingMessage} from 'node:http';
 import {computeSplit, SPLIT_TYPES} from '../src/bills/split.ts';
 import type {SplitType} from '../src/bills/split.ts';
@@ -42,7 +44,48 @@ const invalid = (message: string) => new HttpError(400, message, '22023');
 export type Config = {
   /** Plain-text organizer password; trip creation is disabled when unset. */
   tripCreationPassword?: string;
+  /** Where receipt files are stored; receipts are disabled when unset. */
+  receiptsDir?: string;
 };
+
+export const receiptMaxBytes = 10 * 1024 * 1024;
+
+/**
+ * Receipt type from the file's first bytes (never the client's claim), so
+ * nothing that a browser would run (HTML, SVG, scripts) can be stored.
+ */
+export function receiptType(data: Buffer): string | undefined {
+  const ascii = (start: number, end: number) =>
+    data.subarray(start, end).toString('latin1');
+  if (ascii(0, 5) === '%PDF-') {
+    return 'application/pdf';
+  }
+  if (data[0] === 0xff && data[1] === 0xd8 && data[2] === 0xff) {
+    return 'image/jpeg';
+  }
+  if (ascii(0, 8) === '\x89PNG\r\n\x1a\n') {
+    return 'image/png';
+  }
+  if (ascii(0, 4) === 'RIFF' && ascii(8, 12) === 'WEBP') {
+    return 'image/webp';
+  }
+  if (ascii(4, 8) === 'ftyp' && /^(heic|heix|mif1|msf1)$/.test(ascii(8, 12))) {
+    return 'image/heic';
+  }
+  return undefined;
+}
+
+/** A binary response (index.ts sends it as-is instead of JSON). */
+export class FileResponse {
+  data: Buffer;
+  type: string;
+  name: string;
+  constructor(data: Buffer, type: string, name: string) {
+    this.data = data;
+    this.type = type;
+    this.name = name;
+  }
+}
 
 export type Request = {
   method: string;
@@ -510,7 +553,8 @@ export function createApi(db: Database, config: Config) {
 
   const toBillRow = (row: Row) => ({...row, splits: JSON.parse(row.splits)});
 
-  function addBill(trip: Row, user: string, body: Row) {
+  /** Validated bill fields; amounts are recomputed, not trusted. */
+  function billFields(trip: Row, body: Row) {
     const description = text(body.description);
     if (description.length < 1 || description.length > 120) {
       throw invalid('Describe the bill in 1 to 120 characters.');
@@ -543,7 +587,6 @@ export function createApi(db: Database, config: Config) {
     ) {
       throw invalid('Split only between people on the trip.');
     }
-    // Recompute the amounts from the entered values instead of trusting them.
     const result = computeSplit(
       amountCents,
       splitType,
@@ -555,6 +598,17 @@ export function createApi(db: Database, config: Config) {
     if (!result.ok) {
       throw invalid(result.error);
     }
+    return {
+      description,
+      amountCents,
+      paidBy: body.paidBy as string,
+      splitType,
+      splits: JSON.stringify(result.splits),
+    };
+  }
+
+  function addBill(trip: Row, user: string, body: Row) {
+    const bill = billFields(trip, body);
     const id = randomUUID();
     run(
       `INSERT INTO trip_bills
@@ -562,15 +616,111 @@ export function createApi(db: Database, config: Config) {
        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       id,
       trip.id,
-      description,
-      amountCents,
-      body.paidBy,
-      splitType,
-      JSON.stringify(result.splits),
+      bill.description,
+      bill.amountCents,
+      bill.paidBy,
+      bill.splitType,
+      bill.splits,
       user,
       new Date().toISOString(),
     );
     return {id};
+  }
+
+  function tripBill(trip: Row, bill: string | undefined) {
+    const found = isUuid(bill)
+      ? one(
+          'SELECT * FROM trip_bills WHERE id = ? AND trip_id = ?',
+          bill,
+          trip.id,
+        )
+      : undefined;
+    if (!found) {
+      throw forbidden('That bill does not exist on your trips.');
+    }
+    return found;
+  }
+
+  function updateBill(trip: Row, id: string | undefined, body: Row) {
+    tripBill(trip, id);
+    const bill = billFields(trip, body);
+    run(
+      `UPDATE trip_bills SET description = ?, amount_cents = ?, paid_by = ?,
+         split_type = ?, splits = ? WHERE id = ?`,
+      bill.description,
+      bill.amountCents,
+      bill.paidBy,
+      bill.splitType,
+      bill.splits,
+      id,
+    );
+    return {id};
+  }
+
+  function receiptsDir() {
+    if (!config.receiptsDir) {
+      throw new HttpError(501, 'Receipts are not enabled on this server.');
+    }
+    return config.receiptsDir;
+  }
+
+  function putReceipt(trip: Row, id: string | undefined, request: Request) {
+    const bill = tripBill(trip, id);
+    const data = request.body;
+    if (!Buffer.isBuffer(data) || data.length === 0) {
+      throw invalid('Choose a photo or PDF of the receipt.');
+    }
+    if (data.length > receiptMaxBytes) {
+      throw new HttpError(413, 'Receipts can be up to 10 MB.');
+    }
+    const type = receiptType(data);
+    if (!type) {
+      throw invalid(
+        'Receipts must be a photo (JPEG, PNG, WebP, HEIC) or a PDF.',
+      );
+    }
+    let name = 'receipt';
+    try {
+      name = decodeURIComponent(String(request.headers['x-file-name'] ?? ''));
+    } catch {}
+    name = name.replace(/[\u0000-\u001f\\/]/g, '').slice(0, 120) || 'receipt';
+    const dir = receiptsDir();
+    mkdirSync(dir, {recursive: true, mode: 0o700});
+    writeFileSync(join(dir, bill.id), data, {mode: 0o600});
+    run(
+      'UPDATE trip_bills SET receipt_type = ?, receipt_name = ? WHERE id = ?',
+      type,
+      name,
+      bill.id,
+    );
+    return {type, name};
+  }
+
+  function getReceipt(trip: Row, id: string | undefined) {
+    const bill = tripBill(trip, id);
+    if (!bill.receipt_type) {
+      throw new HttpError(404, 'This bill has no receipt.');
+    }
+    return new FileResponse(
+      readFileSync(join(receiptsDir(), bill.id)),
+      bill.receipt_type,
+      bill.receipt_name ?? 'receipt',
+    );
+  }
+
+  function removeReceiptFile(bill: string) {
+    if (config.receiptsDir) {
+      rmSync(join(config.receiptsDir, bill), {force: true});
+    }
+  }
+
+  function deleteReceipt(trip: Row, id: string | undefined) {
+    const bill = tripBill(trip, id);
+    removeReceiptFile(bill.id);
+    run(
+      'UPDATE trip_bills SET receipt_type = NULL, receipt_name = NULL WHERE id = ?',
+      bill.id,
+    );
   }
 
   function addSettlement(trip: Row, user: string, body: Row) {
@@ -613,7 +763,7 @@ export function createApi(db: Database, config: Config) {
   function handle(request: Request): unknown {
     const {method, path, query, body} = request;
     const route = `${method} /${path.join('/')}`;
-    const [, second, third, fourth] = path;
+    const [, second, third, fourth, fifth] = path;
 
     if (route === 'POST /session') {
       return createSession();
@@ -707,7 +857,12 @@ export function createApi(db: Database, config: Config) {
 
     if (path[0] === 'trips' && second) {
       const trip = memberTrip(second, user);
-      const sub = `${method} ${third ?? ''}${fourth ? '/:id' : ''}`;
+      if (path.length > 5) {
+        throw new HttpError(404, 'Not found.');
+      }
+      const sub = `${method} ${third ?? ''}${fourth ? '/:id' : ''}${
+        fifth ? `/${fifth}` : ''
+      }`;
       switch (sub) {
         case 'GET members':
           return all(
@@ -762,7 +917,8 @@ export function createApi(db: Database, config: Config) {
         case 'GET bills':
           return {
             bills: all(
-              `SELECT id, description, amount_cents, paid_by, split_type, splits, created_at
+              `SELECT id, description, amount_cents, paid_by, split_type, splits,
+                      created_at, receipt_type, receipt_name
                FROM trip_bills WHERE trip_id = ? ORDER BY created_at DESC`,
               trip.id,
             ).map(toBillRow),
@@ -774,17 +930,21 @@ export function createApi(db: Database, config: Config) {
           };
         case 'POST bills':
           return addBill(trip, user, body ?? {});
-        case 'DELETE bills/:id':
-          if (
-            run(
-              'DELETE FROM trip_bills WHERE id = ? AND trip_id = ?',
-              fourth,
-              trip.id,
-            ).changes === 0
-          ) {
-            throw forbidden('That bill does not exist on your trips.');
-          }
+        case 'PUT bills/:id':
+          return updateBill(trip, fourth, body ?? {});
+        case 'PUT bills/:id/receipt':
+          return putReceipt(trip, fourth, request);
+        case 'GET bills/:id/receipt':
+          return getReceipt(trip, fourth);
+        case 'DELETE bills/:id/receipt':
+          deleteReceipt(trip, fourth);
           return {};
+        case 'DELETE bills/:id': {
+          const bill = tripBill(trip, fourth);
+          removeReceiptFile(bill.id);
+          run('DELETE FROM trip_bills WHERE id = ?', bill.id);
+          return {};
+        }
         case 'POST settlements':
           return addSettlement(trip, user, body ?? {});
         case 'DELETE settlements/:id':
