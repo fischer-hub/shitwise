@@ -1,0 +1,153 @@
+.bills {
+  display: grid;
+  gap: 16px;
+}
+.bills h3 {
+  margin: 0;
+  font-size: 1.1rem;
+}
+.bills h4 {
+  margin: 14px 0 6px;
+  font-size: 1rem;
+}
+.bills-card {
+  padding: clamp(14px, 4vw, 20px);
+  border-radius: 12px;
+  background: var(--sw-ffffff);
+}
+.bills-form {
+  max-width: none;
+  width: 100%;
+}
+.bills ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.bills-balances li,
+.bills-transfers li,
+.bills-history > li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--sw-ece4ef);
+}
+.bills-balances li:last-child,
+.bills-transfers li:last-child,
+.bills-history > li:last-child {
+  border-bottom: 0;
+}
+.bills-history details ul {
+  padding-left: 1rem;
+  list-style: disc;
+}
+.bills-plus {
+  color: var(--sw-1d6b3a);
+  font-weight: 600;
+}
+.bills-minus {
+  color: var(--sw-9c2525);
+  font-weight: 600;
+}
+.bills-row {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr));
+  gap: 12px;
+}
+.bills-row label,
+.trip-form .bills-row label {
+  display: grid;
+  gap: 4px;
+}
+.bills-split-types {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 6px;
+}
+.bills-hint {
+  color: var(--sw-5f5763);
+  font-size: 0.9rem;
+}
+.bills-participants li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto 5.5rem;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 0;
+}
+.bills-person {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.trip-app .bills-person input {
+  min-height: 0;
+  width: 20px;
+  height: 20px;
+}
+.bills-value {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.trip-app .bills-value input {
+  width: 5.5rem;
+}
+.bills-share {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+@media (max-width: 26rem) {
+  .bills-participants li {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  .bills-share {
+    grid-column: 2;
+  }
+}
+.bills-history > li > div:first-child {
+  flex: 1 1 14rem;
+  min-width: 0;
+}
+.bills-item-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.bills-receipt-field {
+  display: grid;
+  gap: 8px;
+}
+.bills-receipt-field > label:first-child {
+  display: grid;
+  gap: 4px;
+}
+.trip-app .bills-receipt-field input[type='file'] {
+  min-height: 0;
+  padding: 8px;
+}
+.bills-receipt-preview {
+  display: grid;
+  flex-basis: 100%;
+  gap: 8px;
+}
+.bills-receipt-preview img {
+  display: block;
+  max-width: 100%;
+  max-height: 70vh;
+  border-radius: 8px;
+  object-fit: contain;
+}
+.bills-receipt-preview object {
+  width: 100%;
+  height: 70vh;
+  border: 1px solid var(--sw-ece4ef);
+  border-radius: 8px;
+}
+.bills-receipt-preview a {
+  color: var(--sw-694581);
+  font-weight: 600;
+}

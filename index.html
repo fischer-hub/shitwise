@@ -3,7 +3,23 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-    <meta name="theme-color" content="#f4edf7" />
+    <meta name="theme-color" media="(prefers-color-scheme: light)" content="#f4edf7" />
+    <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#161219" />
+    <meta name="color-scheme" content="light dark" />
+    <script>
+      // Apply the theme chosen with the header toggle before the first paint
+      // (src/trips/theme.ts; same storage key).
+      try {
+        var theme = localStorage.getItem('shitwise.theme');
+        if (theme === 'light' || theme === 'dark') {
+          document.documentElement.dataset.theme = theme;
+          var bar = theme === 'dark' ? '#161219' : '#f4edf7';
+          document.querySelectorAll('meta[name="theme-color"]').forEach(function (meta) {
+            meta.content = bar;
+          });
+        }
+      } catch (e) {}
+    </script>
     <meta name="description" content="Shitwise - book bathroom shittapointments with your friends on holiday." />
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-capable" content="yes" />

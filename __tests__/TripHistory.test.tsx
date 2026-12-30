@@ -8,6 +8,7 @@ import {readTripHistory} from '../src/trips/tripHistory';
 import {errorMessage, unavailable} from '../src/trips/serviceError';
 
 jest.mock('../src/trips/trips.css', () => ({}));
+jest.mock('../src/trips/TripBills', () => () => null);
 jest.mock('../src/trips/TripTimetable', () => {
   const {createElement} = jest.requireActual<typeof React>('react');
   return {

@@ -1,4 +1,4 @@
-import {getSupabaseClient} from './components/supabaseConfig';
+import {storage} from './storage';
 
 export type Booking = {
   dateBegin: Date;
@@ -7,60 +7,20 @@ export type Booking = {
 };
 
 export type BookingNavigation = {
-  navigate: (screen: 'ShitListEntryScreen', params: {entry: Booking}) => void;
+  navigate(screen: 'ShitListEntryScreen', params: {entry: Booking}): void;
+  navigate(
+    screen: 'BillsScreen',
+    params: {myName: string; knownNames?: string[]},
+  ): void;
 };
 
-type BookingRow = {
-  begin: unknown;
-  end: unknown;
-  name: unknown;
-};
-
-const bookingColumns = 'begin,end,name';
-
-function toBooking(row: BookingRow): Booking | undefined {
-  if (
-    typeof row.begin !== 'string' ||
-    typeof row.end !== 'string' ||
-    typeof row.name !== 'string'
-  ) {
-    return undefined;
-  }
-  const dateBegin = new Date(row.begin);
-  const dateEnd = new Date(row.end);
-  if (!Number.isFinite(+dateBegin) || !Number.isFinite(+dateEnd)) {
-    return undefined;
-  }
-  return {dateBegin, dateEnd, name: row.name};
+/** Loads bookings from the configured storage backend (see src/storage/config.ts). */
+export function loadBookings(signal: AbortSignal): Promise<Booking[]> {
+  return storage.getShittapointments(signal);
 }
 
-export async function loadBookings(signal: AbortSignal): Promise<Booking[]> {
-  const {data, error} = await getSupabaseClient()
-    .from('shittapointments')
-    .select(bookingColumns)
-    .order('begin')
-    .abortSignal(signal);
-
-  if (error) {
-    throw new Error(error.message);
-  }
-
-  return (data ?? []).flatMap(row => {
-    const booking = toBooking(row);
-    return booking ? [booking] : [];
-  });
-}
-
-export async function saveBooking(booking: Booking): Promise<void> {
-  const {error} = await getSupabaseClient().from('shittapointments').insert({
-    begin: booking.dateBegin.toISOString(),
-    end: booking.dateEnd.toISOString(),
-    name: booking.name,
-  });
-
-  if (error) {
-    throw new Error(error.message);
-  }
+export function saveBooking(booking: Booking): Promise<void> {
+  return storage.addShittapointment(booking);
 }
 
 export function nextBooking(

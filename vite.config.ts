@@ -17,6 +17,14 @@ export default defineConfig(({mode}) => {
       'process.env.VITE_WEB_PUSH_PUBLIC_KEY': JSON.stringify(
         env.VITE_WEB_PUSH_PUBLIC_KEY ?? '',
       ),
+      'process.env.VITE_BACKEND': JSON.stringify(env.VITE_BACKEND ?? ''),
+      'process.env.VITE_API_URL': JSON.stringify(env.VITE_API_URL ?? ''),
+    },
+    server: {
+      // `npm run web` talks to a local `npm run server` for the SQLite backend.
+      proxy: {
+        '/api': process.env.SHITWISE_DEV_API ?? 'http://localhost:8787',
+      },
     },
     plugins: [
       react(),

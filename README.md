@@ -92,7 +92,7 @@ To learn more about React Native, take a look at the following resources:
 
 # Progressive Web App (PWA)
 
-Shitwise is also available as a Progressive Web App. It can be built and served as a PWA that can be installed from the browser to the home screen of your device.
+Shitwise is also available as a Progressive Web App. It can be built and served as a PWA that can be installed from the browser to the home screen of your device. It follows the system light/dark setting.
 
 ## Development
 
@@ -186,3 +186,132 @@ $$);
 Run [the reminder regression test](supabase/tests/push_reminders.sql) against a local Supabase test database after applying the migrations. It checks reminder timing, cancellation, duplicate prevention, opt-outs, full bathrooms, and access controls.
 
 For a device smoke test, point a local build at a test Supabase backend with the sender configured. Run `npm run build:web` and `npm run preview:web`. Open the preview in a Web Push browser, enable reminders, and book the next quarter-hour slot with at least five minutes to go. Close the app and check that the notification arrives and opens the right trip and date. To exercise the evening path, use a test trip whose local clock will reach 8 pm soon, includes tomorrow, and has an open morning slot. Test iPhone delivery from an installed Home Screen web app served over HTTPS.
+
+# Split bills
+
+Every trip has a **Bills** tab for splitting shared costs (toilet paper, air freshener, plunger rental…) Splitwise-style between the trip's guests.
+
+| Mode | You enter per person | Example (30 € bill) |
+| --- | --- | --- |
+| `=` equally | nothing | 15 / 15 |
+| `1.23` exact amounts | the amount (must add up to the total) | 10 / 20 |
+| `%` percentages | a percentage (must add up to 100%) | 25% / 75% → 7.50 / 22.50 |
+| shares | a number of shares | 1 / 2 → 10 / 20 |
+| `+/-` adjustment | an extra amount on top of an equal split | +6 / 0 → 18 / 12 |
+
+Amounts are calculated in cents and leftover cents are distributed, so a split always adds up to the exact total (`src/bills/split.ts`). The tab shows everyone's balance, a simplified **Settle up** list (who pays whom) with **Record payment**, and a history where bills can be edited and bills and payments deleted. A bill can carry a receipt (photo or PDF, up to 10 MB; photos are shrunk in the browser before upload).
+
+# Storage backends (web app)
+
+The web app runs on **one** of two backends, chosen at build time with `VITE_BACKEND`:
+
+| `VITE_BACKEND` | Data lives in | Needs |
+| --- | --- | --- |
+| `supabase` | your Supabase project | `VITE_SUPABASE_URL`, `VITE_SUPABASE_PUBLISHABLE_KEY`, the migrations in `supabase/migrations` |
+| `sqlite` | a SQLite file managed by the Shitwise server (`server/`) | Node ≥ 22.18 |
+| *(unset)* | Supabase if it is configured, otherwise the SQLite server | |
+
+Both backends implement the same features (trips, invites, timetable, ratings, reminders, bills) with the same rules. They are independent; there is no syncing between them. A missing Supabase configuration never breaks the app: it falls back to the SQLite server.
+
+## Running with SQLite
+
+```bash
+cp .env.example .env            # set VITE_BACKEND=sqlite
+npm ci --legacy-peer-deps
+
+# development: `nix run .` starts the server (:8787) and Vite (:5173, proxies /api)
+# and prints a trip creation password unless SHITWISE_TRIP_CREATION_PASSWORD is set.
+nix run .
+
+# or without Nix, in two terminals
+SHITWISE_TRIP_CREATION_PASSWORD='a-long-private-passphrase' npm run server
+npm run web
+
+# production: one process serves the API and the built PWA
+npm run build:web
+SHITWISE_TRIP_CREATION_PASSWORD='…' PORT=8787 npm run server
+```
+
+The server creates and manages the database itself (`SHITWISE_DB`, default `data/shitwise.db`, WAL mode); back it up by copying the file while the server is stopped, or with `sqlite3 data/shitwise.db ".backup backup.db"`, together with the `receipts/` folder next to it. Server settings:
+
+| Variable | Purpose |
+| --- | --- |
+| `PORT`, `HOST` | listen address (default `0.0.0.0:8787`) |
+| `SHITWISE_DB` | database file |
+| `SHITWISE_STATIC_DIR` | built web app to serve (default `dist`) |
+| `SHITWISE_RECEIPTS_DIR` | receipt photos/PDFs (default `receipts/` next to the database) |
+| `SHITWISE_TRIP_CREATION_PASSWORD` | organizer password; trip creation is disabled without it |
+| `SHITWISE_CORS_ORIGIN` | only if the web app is served from a different origin (then also set `VITE_API_URL`) |
+| `WEB_PUSH_PUBLIC_KEY`, `WEB_PUSH_PRIVATE_KEY`, `WEB_PUSH_CONTACT` | enable reminders; the server sends them every minute, no cron needed. The public key also goes into `VITE_WEB_PUSH_PUBLIC_KEY` |
+
+`npm run server` also reads `.env`, so server settings can live there.
+
+Guests get an anonymous session token from the server (stored in the browser), just like Supabase anonymous sign-ins. Serve the app over HTTPS (e.g. behind Caddy or nginx) for installability and push.
+
+Tests: `npm run test:server` (API rules, bills, reminders) and `npm test` (app).
+
+## Deploying
+
+### NixOS
+
+The flake exports `nixosModules.default` (`services.shitwise`) and `packages.<system>.shitwise` (the PWA built for the SQLite backend plus the server):
+
+```nix
+# flake.nix of your system
+inputs.shitwise.url = "github:fischer-hub/shitwise/split-bills";
+
+nixosConfigurations.myhost = nixpkgs.lib.nixosSystem {
+  modules = [
+    inputs.shitwise.nixosModules.default
+    ({ config, ... }: {
+      services.shitwise = {
+        enable = true;                       # listens on 127.0.0.1:8787
+        environmentFile = config.sops.secrets."shitwise.env".path;
+        # optional reminders (private key goes into the environment file):
+        # webPush.publicKey = "B...";
+        # webPush.contact = "mailto:admin@example.com";
+      };
+
+      # secrets/shitwise.env (sops-encrypted):
+      #   SHITWISE_TRIP_CREATION_PASSWORD=a-long-private-passphrase
+      #   WEB_PUSH_PRIVATE_KEY=...
+      sops.secrets."shitwise.env" = {
+        sopsFile = ./secrets/shitwise.env;
+        format = "dotenv";
+      };
+
+      services.caddy = {
+        enable = true;
+        virtualHosts."shitwise.example.com".extraConfig = "reverse_proxy 127.0.0.1:8787";
+      };
+      networking.firewall.allowedTCPPorts = [ 80 443 ];
+    })
+  ];
+};
+```
+
+The service runs as a hardened `DynamicUser` and keeps its database and receipts in `/var/lib/shitwise/` (back up the whole directory; for a consistent database copy while it runs, `sqlite3 /var/lib/shitwise/shitwise.db ".backup /root/shitwise.db"`). Other options: `host`, `port`, `openFirewall`, `corsOrigin`, `extraEnvironment`. Build the package alone with `nix build .#shitwise`.
+
+### Other Linux distributions
+
+[`deploy/shitwise.service`](deploy/shitwise.service) is a hardened systemd unit for a checkout in `/opt/shitwise`; the install steps and the `/etc/shitwise/shitwise.env` format are at the top of the file. It needs Node ≥ 22.18 at `/usr/bin/node`.
+
+## Running with Supabase
+
+Follow **Supabase setup** above and additionally apply the [bills migration](supabase/migrations/20261230010000_create_trip_bills.sql), which adds the per-trip bill tables with member-only access and a private `receipts` Storage bucket readable by trip members only.
+
+## Secrets with SOPS
+
+Keep the server secrets encrypted in the repository with [SOPS](https://github.com/getsops/sops) and age:
+
+```bash
+age-keygen -o ~/.config/sops/age/keys.txt         # once per machine; put the public key in .sops.yaml
+sops secrets/server.env                            # edit; stored encrypted
+sops exec-env secrets/server.env 'npm run server'  # run with the decrypted values
+```
+
+On NixOS, `sops-nix` can decrypt the same file into the service's environment. Only real secrets belong there (`SHITWISE_TRIP_CREATION_PASSWORD`, `WEB_PUSH_PRIVATE_KEY`, the Supabase service-role key and `PUSH_CRON_SECRET`): `VITE_*` values are compiled into the public bundle and are not secret.
+
+# React Native app
+
+The native prototype (`App.tsx`) stores bookings and bills through `src/storage`, configured in `src/storage/config.ts`: `auto` (default) uses Supabase when it is configured and an on-device SQLite database (`react-native-sqlite-storage`) otherwise. For iOS run `cd ios && pod install` after installing.
