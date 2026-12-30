@@ -23,6 +23,7 @@ let
       ../tsconfig.json
       ../app.json
       ../public
+      ../res # images imported by the web app (TripBrand)
       ../src
       (fs.difference ../server (
         fs.unions [
